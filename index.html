@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ALI SMART ENERGY</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root{--bg:#f3f6fb;--navy:#10243d;--blue:#1769aa;--muted:#64748b;--line:#e2e8f0;--green:#138a55}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:#172033}
+    header{background:linear-gradient(120deg,#10243d,#174b76);color:#fff;padding:24px 18px}
+    .wrap{max-width:1100px;margin:auto} h1{margin:0;font-size:25px;letter-spacing:.4px} header p{margin:7px 0 0;color:#d7e7f7}
+    main{max-width:1100px;margin:20px auto;padding:0 14px}
+    .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 5px 18px #0f27400a}
+    .panel h2{font-size:16px;margin:0 0 13px;color:var(--navy)}
+    .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+    input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
+    button{border:0;border-radius:8px;padding:11px 17px;background:var(--blue);color:#fff;font-weight:700;margin:12px 8px 0 0;cursor:pointer}
+    button.secondary{background:#e8eef5;color:var(--navy)}
+    #status{font-weight:700;color:#b45309} #status.online{color:var(--green)}
+    .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+    .metric{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px}
+    .metric small{color:var(--muted)} .value{font-size:27px;font-weight:700;color:var(--navy);margin:9px 0 3px}
+    .unit{font-size:12px;color:var(--muted)}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1728;color:#c9f5d9;padding:13px;border-radius:9px;min-height:70px}
+    .hint{font-size:12px;line-height:1.5;color:var(--muted)}
+    footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+    @media(max-width:700px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}h1{font-size:21px}}
+  </style>
+</head>
+<body>
+<header><div class="wrap"><h1>ALI SMART ENERGY</h1><p>Energy Monitoring Dashboard · Live MQTT</p></div></header>
+<main>
+  <section class="panel">
+    <h2>Koneksi MQTT</h2>
+    <div class="formgrid">
+      <div><label>Broker WebSocket URL</label><input id="broker" value="wss://q21124fb.ala.asia-southeast1.emqxsl.com:8084/mqtt"></div>
+      <div><label>Topic telemetry</label><input id="topic" value="ali/test/ALI-ESP32-TEST-001/telemetry"></div>
+      <div><label>Username dashboard (read-only)</label><input id="username" autocomplete="username" placeholder="Isi username MQTT khusus dashboard"></div>
+      <div><label>Password dashboard</label><input id="password" type="password" autocomplete="current-password" placeholder="Isi password MQTT khusus dashboard"></div>
+    </div>
+    <button id="connectBtn">Hubungkan</button><button class="secondary" id="disconnectBtn">Putuskan</button>
+    <p>Status: <span id="status">Belum terhubung</span></p>
+    <p class="hint">Gunakan akun MQTT khusus dashboard dengan izin subscribe saja. Jangan gunakan akun publish ESP32 untuk website publik. Kredensial yang dimasukkan di sini dipakai oleh browser dan tidak disimpan oleh halaman ini.</p>
+  </section>
+
+  <section class="cards">
+    <div class="metric"><small>Tegangan R</small><div class="value" id="voltage_R">—</div><div class="unit">Volt</div></div>
+    <div class="metric"><small>Tegangan S</small><div class="value" id="voltage_S">—</div><div class="unit">Volt</div></div>
+    <div class="metric"><small>Tegangan T</small><div class="value" id="voltage_T">—</div><div class="unit">Volt</div></div>
+    <div class="metric"><small>Frekuensi</small><div class="value" id="frequency">—</div><div class="unit">Hz</div></div>
+    <div class="metric"><small>Arus R</small><div class="value" id="current_R">—</div><div class="unit">Ampere</div></div>
+    <div class="metric"><small>Arus S</small><div class="value" id="current_S">—</div><div class="unit">Ampere</div></div>
+    <div class="metric"><small>Arus T</small><div class="value" id="current_T">—</div><div class="unit">Ampere</div></div>
+    <div class="metric"><small>Daya Aktif</small><div class="value" id="power_kW">—</div><div class="unit">kW</div></div>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <h2>Data JSON terakhir</h2>
+    <pre id="json">Belum ada data diterima.</pre>
+    <p class="hint">Dashboard ini menampilkan data simulasi dari ESP32 MQTT TEST V1. Angka akan berubah mengikuti pesan yang diterima.</p>
+  </section>
+</main>
+<footer>ALI SMART ENERGY · Prototype dashboard</footer>
+<script>
+let client = null;
+const $ = id => document.getElementById(id);
+function setStatus(message, online=false){ $('status').textContent=message; $('status').className=online?'online':''; }
+function showNumber(id, value){ $(id).textContent = value === undefined || value === null ? '—' : value; }
+$('connectBtn').addEventListener('click', () => {
+  if (client) { try { client.end(true); } catch(e) {} client = null; }
+  const broker=$('broker').value.trim(), topic=$('topic').value.trim();
+  const username=$('username').value.trim(), password=$('password').value;
+  if(!username || !password){ setStatus('Isi username dan password dashboard terlebih dahulu.'); return; }
+  setStatus('Menghubungkan…');
+  client=mqtt.connect(broker,{username,password,clean:true,connectTimeout:10000,reconnectPeriod:3000,clientId:'ali-dashboard-'+Math.random().toString(16).slice(2,10)});
+  client.on('connect',()=>{setStatus('Connected · menunggu data',true);client.subscribe(topic,{qos:0},err=>{if(err)setStatus('Subscribe gagal: '+err.message);});});
+  client.on('reconnect',()=>setStatus('Mencoba menghubungkan kembali…'));
+  client.on('close',()=>setStatus('Koneksi terputus'));
+  client.on('error',err=>setStatus('Error: '+err.message));
+  client.on('message',(receivedTopic,message)=>{
+    try{
+      const data=JSON.parse(message.toString());
+      ['voltage_R','voltage_S','voltage_T','current_R','current_S','current_T','frequency','power_kW'].forEach(k=>showNumber(k,data[k]));
+      $('json').textContent=JSON.stringify(data,null,2);
+      setStatus('Connected · data diterima',true);
+    }catch(e){$('json').textContent=message.toString();setStatus('Pesan diterima tetapi format JSON tidak valid');}
+  });
+});
+$('disconnectBtn').addEventListener('click',()=>{if(client){client.end(true);client=null;}setStatus('Terputus oleh pengguna');});
+</script>
+</body>
+</html>
