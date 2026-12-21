@@ -1,94 +1,794 @@
-<!doctype html>
-<html lang="id">
+```html
+<!DOCTYPE html>
+<html lang="id" class="dark">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ALI SMART ENERGY</title>
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ali Smart Energy — Powermeter Telemetry Dashboard</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.1.0/paho-mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
   <style>
-    :root{--bg:#f3f6fb;--navy:#10243d;--blue:#1769aa;--muted:#64748b;--line:#e2e8f0;--green:#138a55}
-    *{box-sizing:border-box} body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:#172033}
-    header{background:linear-gradient(120deg,#10243d,#174b76);color:#fff;padding:24px 18px}
-    .wrap{max-width:1100px;margin:auto} h1{margin:0;font-size:25px;letter-spacing:.4px} header p{margin:7px 0 0;color:#d7e7f7}
-    main{max-width:1100px;margin:20px auto;padding:0 14px}
-    .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 5px 18px #0f27400a}
-    .panel h2{font-size:16px;margin:0 0 13px;color:var(--navy)}
-    .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
-    label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
-    input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
-    button{border:0;border-radius:8px;padding:11px 17px;background:var(--blue);color:#fff;font-weight:700;margin:12px 8px 0 0;cursor:pointer}
-    button.secondary{background:#e8eef5;color:var(--navy)}
-    #status{font-weight:700;color:#b45309} #status.online{color:var(--green)}
-    .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-    .metric{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px}
-    .metric small{color:var(--muted)} .value{font-size:27px;font-weight:700;color:var(--navy);margin:9px 0 3px}
-    .unit{font-size:12px;color:var(--muted)}
-    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1728;color:#c9f5d9;padding:13px;border-radius:9px;min-height:70px}
-    .hint{font-size:12px;line-height:1.5;color:var(--muted)}
-    footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
-    @media(max-width:700px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}h1{font-size:21px}}
+    body {
+      background-color: #04070d;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(14, 165, 233, 0.16), transparent),
+        radial-gradient(ellipse 60% 40% at 90% 10%, rgba(245, 158, 11, 0.08), transparent),
+        linear-gradient(to right, rgba(30, 41, 59, 0.18) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.18) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    .tech-card {
+      background: linear-gradient(145deg, rgba(15, 22, 39, 0.88), rgba(9, 14, 26, 0.94));
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tech-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.45), transparent);
+      opacity: 0.7;
+    }
+
+    .tech-card-amber::before {
+      background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.6), transparent);
+    }
+
+    .tech-card-emerald::before {
+      background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.55), transparent);
+    }
+
+    .value-flash { animation: flashHighlight 0.6s ease-out; }
+    @keyframes flashHighlight {
+      0% { color: #38bdf8; text-shadow: 0 0 16px rgba(56, 189, 248, 0.75); }
+      100% { color: inherit; text-shadow: none; }
+    }
+
+    .collapsible-section { transition: all 0.45s cubic-bezier(0.4, 0, 0.2, 1); overflow: hidden; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090e1a; }
+    ::-webkit-scrollbar-thumb { background: #26334d; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
   </style>
 </head>
-<body>
-<header><div class="wrap"><h1>ALI SMART ENERGY</h1><p>Energy Monitoring Dashboard · Live MQTT</p></div></header>
-<main>
-  <section class="panel">
-    <h2>Koneksi MQTT</h2>
-    <div class="formgrid">
-      <div><label>Broker WebSocket URL</label><input id="broker" value="wss://q21124fb.ala.asia-southeast1.emqxsl.com:8084/mqtt"></div>
-      <div><label>Topic telemetry</label><input id="topic" value="ali/test/ALI-ESP32-TEST-001/telemetry"></div>
-      <div><label>Username dashboard (read-only)</label><input id="username" autocomplete="username" placeholder="Isi username MQTT khusus dashboard"></div>
-      <div><label>Password dashboard</label><input id="password" type="password" autocomplete="current-password" placeholder="Isi password MQTT khusus dashboard"></div>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- MODAL HAPUS DATABASE -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div class="tech-card rounded-2xl max-w-md w-full p-6 border-rose-500/30" id="deleteModalCard">
+      <div class="flex items-center gap-3 text-rose-400 mb-3">
+        <div class="p-2.5 bg-rose-500/15 rounded-xl border border-rose-500/30">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-100">Hapus Seluruh Database?</h3>
+      </div>
+      <p class="text-sm text-slate-400 leading-relaxed mb-6">
+        Tindakan ini akan menghapus semua riwayat datalogger <strong>Ali Smart Energy</strong> di browser ini secara permanen.
+      </p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="cancelDeleteBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">Batal</button>
+        <button id="confirmDeleteBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-500 cursor-pointer">Ya, Hapus Semua</button>
+      </div>
     </div>
-    <button id="connectBtn">Hubungkan</button><button class="secondary" id="disconnectBtn">Putuskan</button>
-    <p>Status: <span id="status">Belum terhubung</span></p>
-    <p class="hint">Gunakan akun MQTT khusus dashboard dengan izin subscribe saja. Jangan gunakan akun publish ESP32 untuk website publik. Kredensial yang dimasukkan di sini dipakai oleh browser dan tidak disimpan oleh halaman ini.</p>
-  </section>
+  </div>
 
-  <section class="cards">
-    <div class="metric"><small>Tegangan R</small><div class="value" id="voltage_R">—</div><div class="unit">Volt</div></div>
-    <div class="metric"><small>Tegangan S</small><div class="value" id="voltage_S">—</div><div class="unit">Volt</div></div>
-    <div class="metric"><small>Tegangan T</small><div class="value" id="voltage_T">—</div><div class="unit">Volt</div></div>
-    <div class="metric"><small>Frekuensi</small><div class="value" id="frequency">—</div><div class="unit">Hz</div></div>
-    <div class="metric"><small>Arus R</small><div class="value" id="current_R">—</div><div class="unit">Ampere</div></div>
-    <div class="metric"><small>Arus S</small><div class="value" id="current_S">—</div><div class="unit">Ampere</div></div>
-    <div class="metric"><small>Arus T</small><div class="value" id="current_T">—</div><div class="unit">Ampere</div></div>
-    <div class="metric"><small>Daya Aktif</small><div class="value" id="power_kW">—</div><div class="unit">kW</div></div>
-  </section>
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 bg-[#04070d]/85 backdrop-blur-xl border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="relative p-3 rounded-2xl bg-gradient-to-br from-sky-500/25 to-cyan-500/15 border border-sky-400/40 text-sky-400 shrink-0">
+            <i data-lucide="zap" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 id="headerBrandTitle" class="text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-sky-100 to-sky-400 bg-clip-text text-transparent">
+                Ali Smart Energy
+              </h1>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                PM2100 / PM2200 / PM5xxx
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm font-medium text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
+              <i data-lucide="cpu" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span>Unit MAC: <strong id="headerMacBadge" class="font-mono text-sky-300">—</strong></span>
+            </p>
+          </div>
+        </div>
 
-  <section class="panel" style="margin-top:16px">
-    <h2>Data JSON terakhir</h2>
-    <pre id="json">Belum ada data diterima.</pre>
-    <p class="hint">Dashboard ini menampilkan data simulasi dari ESP32 MQTT TEST V1. Angka akan berubah mengikuti pesan yang diterima.</p>
-  </section>
-</main>
-<footer>ALI SMART ENERGY · Prototype dashboard</footer>
-<script>
-let client = null;
-const $ = id => document.getElementById(id);
-function setStatus(message, online=false){ $('status').textContent=message; $('status').className=online?'online':''; }
-function showNumber(id, value){ $(id).textContent = value === undefined || value === null ? '—' : value; }
-$('connectBtn').addEventListener('click', () => {
-  if (client) { try { client.end(true); } catch(e) {} client = null; }
-  const broker=$('broker').value.trim(), topic=$('topic').value.trim();
-  const username=$('username').value.trim(), password=$('password').value;
-  if(!username || !password){ setStatus('Isi username dan password dashboard terlebih dahulu.'); return; }
-  setStatus('Menghubungkan…');
-  client=mqtt.connect(broker,{username,password,clean:true,connectTimeout:10000,reconnectPeriod:3000,clientId:'ali-dashboard-'+Math.random().toString(16).slice(2,10)});
-  client.on('connect',()=>{setStatus('Connected · menunggu data',true);client.subscribe(topic,{qos:0},err=>{if(err)setStatus('Subscribe gagal: '+err.message);});});
-  client.on('reconnect',()=>setStatus('Mencoba menghubungkan kembali…'));
-  client.on('close',()=>setStatus('Koneksi terputus'));
-  client.on('error',err=>setStatus('Error: '+err.message));
-  client.on('message',(receivedTopic,message)=>{
-    try{
-      const data=JSON.parse(message.toString());
-      ['voltage_R','voltage_S','voltage_T','current_R','current_S','current_T','frequency','power_kW'].forEach(k=>showNumber(k,data[k]));
-      $('json').textContent=JSON.stringify(data,null,2);
-      setStatus('Connected · data diterima',true);
-    }catch(e){$('json').textContent=message.toString();setStatus('Pesan diterima tetapi format JSON tidak valid');}
-  });
-});
-$('disconnectBtn').addEventListener('click',()=>{if(client){client.end(true);client=null;}setStatus('Terputus oleh pengguna');});
-</script>
+        <div class="flex flex-wrap items-center gap-2.5 justify-between md:justify-end">
+          <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700/70 px-3.5 py-2 rounded-xl">
+            <i data-lucide="clock" class="w-4 h-4 text-sky-400"></i>
+            <span id="liveClock" class="font-mono text-xs sm:text-sm font-semibold text-slate-100">00:00:00, 00/00/0000</span>
+          </div>
+
+          <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700/70 px-3.5 py-2 rounded-xl">
+            <span class="relative flex h-2.5 w-2.5">
+              <span id="statusPing" class="hidden animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span id="statusDot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
+            </span>
+            <span id="statusText" class="text-xs font-bold text-rose-400 uppercase tracking-wider">Terputus</span>
+          </div>
+
+          <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700/70 px-3 py-2 rounded-xl">
+            <i data-lucide="radio" class="w-3.5 h-3.5 text-slate-400"></i>
+            <span id="unitStatusText" class="text-xs font-mono font-semibold text-slate-400">Unit: Unknown</span>
+          </div>
+
+          <button id="disconnectBtn" type="button" class="hidden items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-rose-200 bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/50 cursor-pointer">
+            <i data-lucide="power-off" class="w-4 h-4 text-rose-400"></i> Disconnect
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- FORM AUTENTIKASI -->
+    <section id="loginSection" class="collapsible-section max-w-2xl mx-auto my-6">
+      <div class="tech-card rounded-3xl">
+        <div class="px-6 py-5 border-b border-slate-800/80 bg-slate-900/60 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div class="p-2.5 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/30">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white">Autentikasi Broker &amp; Unit</h2>
+              <p class="text-xs text-slate-400">Tautan unik pembeli: <code>?mac=A1B2C3D4E5F6&amp;nama=NamaPT</code></p>
+            </div>
+          </div>
+          <span class="hidden sm:inline-block text-[11px] font-mono font-bold uppercase px-3 py-1 rounded-lg bg-sky-500/10 text-sky-300 border border-sky-500/25">WSS / TLS</span>
+        </div>
+
+        <form id="mqttForm" class="p-6 space-y-4" novalidate>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="sm:col-span-2">
+              <label for="brokerUrl" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Broker URL *</label>
+              <input type="text" id="brokerUrl" required placeholder="xxxxxxxx.ala.asia-southeast1.emqxsl.com"
+                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="brokerPort" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Port WSS *</label>
+              <input type="number" id="brokerPort" required value="8084"
+                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm font-mono text-white focus:outline-none focus:border-sky-400" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="macAddressInput" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">MAC Address ESP32 *</label>
+              <input type="text" id="macAddressInput" required placeholder="A1B2C3D4E5F6"
+                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm font-mono uppercase text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="topicPrefixInput" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Topic Prefix *</label>
+              <input type="text" id="topicPrefixInput" required value="alismart"
+                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm font-mono text-white focus:outline-none focus:border-sky-400" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="mqttUser" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Username *</label>
+              <input type="text" id="mqttUser" required placeholder="Username EMQX"
+                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="mqttPass" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Password *</label>
+              <div class="relative">
+                <input type="password" id="mqttPass" required autocomplete="off" placeholder="Password EMQX"
+                  class="w-full px-4 py-2.5 pr-10 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm text-white focus:outline-none focus:border-sky-400" />
+                <button type="button" id="togglePassBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-sky-400 cursor-pointer">
+                  <i data-lucide="eye" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-200/90 leading-relaxed">
+            <strong>Catatan Kuota Cloud:</strong> Layanan bawaan menggunakan EMQX Serverless gratis (interval kirim 10 detik) dengan kuota bulanan terbatas. Hubungi penjual untuk upgrade ke paket berbayar tanpa batas.
+          </div>
+
+          <button type="submit" id="connectBtn"
+            class="w-full py-3.5 px-5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2">
+            <span id="connectBtnIcon"><i data-lucide="plug-zap" class="w-4 h-4"></i></span>
+            <svg id="connectSpinner" class="hidden animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+            <span id="connectBtnText">Hubungkan ke Broker</span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- DASHBOARD UTAMA -->
+    <section id="dashboardSection" class="hidden opacity-0 translate-y-4 transition-all duration-500 space-y-6">
+
+      <!-- 1. RINGKASAN UTAMA -->
+      <div class="flex flex-col">
+        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+          <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-400">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            Ringkasan Telemetri (<span id="dashMacLabel" class="font-mono">—</span>)
+          </span>
+          <span id="activeTopicBadge" class="text-[11px] font-mono text-sky-300 bg-slate-900/90 px-2.5 py-0.5 rounded-md border border-slate-700/80">Topic: —</span>
+        </div>
+
+        <div class="tech-card rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-300">Tegangan LN-Avg</span>
+            <div class="font-mono"><span id="val_ln_avg" class="text-lg font-bold text-white">0.00</span> <span class="text-xs text-slate-400">V</span></div>
+          </div>
+          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-300">Tegangan LL-Avg</span>
+            <div class="font-mono"><span id="val_ll_avg" class="text-lg font-bold text-white">0.00</span> <span class="text-xs text-slate-400">V</span></div>
+          </div>
+          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-300">Frekuensi</span>
+            <div class="font-mono"><span id="val_freq" class="text-lg font-bold text-white">0.00</span> <span class="text-xs text-slate-400">Hz</span></div>
+          </div>
+          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-300">Power Factor (PF)</span>
+            <div class="font-mono"><span id="val_pf" class="text-lg font-bold text-white">0.000</span></div>
+          </div>
+          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-300">Arus Total (I-Total)</span>
+            <div class="font-mono"><span id="val_i_total" class="text-lg font-bold text-amber-300">0.00</span> <span class="text-xs text-slate-400">A</span></div>
+          </div>
+          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-300">Daya Aktif Total (Ptot)</span>
+            <div class="font-mono"><span id="val_power" class="text-lg font-bold text-emerald-400">0.000</span> <span class="text-xs text-slate-400">kW</span></div>
+          </div>
+          <div class="sm:col-span-2 bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between gap-4">
+            <div>
+              <span class="text-xs font-medium text-slate-300 block">Energi Aktif (E-Del)</span>
+              <span id="modbusStatusSub" class="text-[11px] text-slate-500">Modbus: Menunggu</span>
+            </div>
+            <div class="text-right font-mono flex items-baseline gap-3">
+              <div><span id="val_kwh" class="text-lg font-bold text-cyan-300">0.000</span> <span class="text-xs text-slate-400">kWh</span></div>
+              <div><span id="val_mwh" class="text-sm font-semibold text-indigo-300">0.000000</span> <span class="text-[11px] text-slate-500">MWh</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. DETAIL PER FASA (R, S, T) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="tech-card rounded-2xl p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">Tegangan Phasa-Netral (L-N)</h3>
+          <div class="grid grid-cols-3 gap-2 font-mono text-center">
+            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">R-N</span><span id="val_v_rn" class="text-sm font-bold text-white">0.0</span> V</div>
+            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">S-N</span><span id="val_v_sn" class="text-sm font-bold text-white">0.0</span> V</div>
+            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">T-N</span><span id="val_v_tn" class="text-sm font-bold text-white">0.0</span> V</div>
+          </div>
+        </div>
+
+        <div class="tech-card rounded-2xl p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-3">Tegangan Phasa-Phasa (L-L)</h3>
+          <div class="grid grid-cols-3 gap-2 font-mono text-center">
+            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">R-S</span><span id="val_v_rs" class="text-sm font-bold text-white">0.0</span> V</div>
+            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">S-T</span><span id="val_v_st" class="text-sm font-bold text-white">0.0</span> V</div>
+            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">T-R</span><span id="val_v_tr" class="text-sm font-bold text-white">0.0</span> V</div>
+          </div>
+        </div>
+
+        <div class="tech-card tech-card-amber rounded-2xl p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-3">Arus Per Phasa (R, S, T)</h3>
+          <div class="grid grid-cols-3 gap-2 font-mono text-center">
+            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">I-R</span><span id="val_i_r" class="text-sm font-bold text-amber-300">0.00</span> A</div>
+            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">I-S</span><span id="val_i_s" class="text-sm font-bold text-amber-300">0.00</span> A</div>
+            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">I-T</span><span id="val_i_t" class="text-sm font-bold text-amber-300">0.00</span> A</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. GRAFIK GABUNGAN REALTIME -->
+      <div class="tech-card tech-card-emerald rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Grafik Realtime — Tegangan, Arus, Daya &amp; Frekuensi</span>
+          <div class="flex items-center gap-2">
+            <button id="resetChartBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">Reset Grafik</button>
+            <span id="chartPointCount" class="text-[11px] font-mono bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">0 / 100 data</span>
+          </div>
+        </div>
+        <div class="relative w-full h-72"><canvas id="realtimeChart"></canvas></div>
+      </div>
+
+      <!-- 4. DATALOGGER -->
+      <div class="tech-card rounded-2xl overflow-hidden">
+        <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-slate-900/40">
+          <div>
+            <h3 class="text-base font-bold text-white">Datalogger Permanen (IndexedDB Browser)</h3>
+            <p class="text-xs text-slate-400">Total tersimpan: <span id="totalRecordsBadge" class="font-mono font-bold text-sky-400">0</span> data</p>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button id="exportCsvBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-200 bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 cursor-pointer flex items-center gap-2">
+              <i data-lucide="download" class="w-4 h-4"></i> Ekspor CSV
+            </button>
+            <button id="openDeleteModalBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold text-rose-200 bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 cursor-pointer flex items-center gap-2">
+              <i data-lucide="trash-2" class="w-4 h-4"></i> Hapus DB
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-[#04070d]/80 border-b border-slate-800 text-[11px] font-bold uppercase text-slate-400">
+                <th class="py-3 px-4">No</th>
+                <th class="py-3 px-4">Waktu</th>
+                <th class="py-3 px-4 text-right">LN-Avg (V)</th>
+                <th class="py-3 px-4 text-right">LL-Avg (V)</th>
+                <th class="py-3 px-4 text-right">I-Total (A)</th>
+                <th class="py-3 px-4 text-right">Daya (kW)</th>
+                <th class="py-3 px-4 text-right">Hz</th>
+                <th class="py-3 px-4 text-right">kWh</th>
+                <th class="py-3 px-4 text-right">MWh</th>
+              </tr>
+            </thead>
+            <tbody id="dataloggerBody" class="divide-y divide-slate-800/60 text-xs font-mono">
+              <tr><td colspan="9" class="py-8 text-center font-sans text-slate-500">Menunggu data masuk...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    lucide.createIcons();
+
+    /* =====================================================================
+       KONFIGURASI PENJUAL (ISI SEBELUM UPLOAD KE GITHUB / NETLIFY)
+       ===================================================================== */
+    const baseCfg = {
+      brokerUrl: "",     // Contoh: "xxxxxxxx.ala.asia-southeast1.emqxsl.com"
+      brokerPort: 8084,  // Port WSS EMQX
+      username: "",      // Username MQTT EMQX
+      password: "",      // Password MQTT EMQX
+      topicPrefix: "alismart"
+    };
+
+    const MAX_CHART_POINTS = 100;
+    const DB_NAME = "AliSmartEnergyDB";
+    const STORE_NAME = "telemetryLogs";
+
+    let mqttClient = null;
+    let db = null;
+    let realtimeChart = null;
+    let activeConfig = null;
+
+    function normalizeMac(raw) {
+      return raw ? String(raw).replace(/[^0-9a-fA-F]/g, "").toUpperCase() : "";
+    }
+    function formatMacColon(hex) {
+      return (hex && hex.length === 12) ? hex.match(/.{1,2}/g).join(":") : (hex || "—");
+    }
+    function getUrlParam(name) {
+      return new URLSearchParams(window.location.search).get(name) || "";
+    }
+    function formatDateTime(d) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+    }
+
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toastContainer");
+      const colors = {
+        success: "border-emerald-500/40 bg-emerald-950/90 text-emerald-200",
+        error: "border-rose-500/40 bg-rose-950/90 text-rose-200",
+        info: "border-sky-500/40 bg-sky-950/90 text-sky-200"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs font-medium shadow-xl backdrop-blur-md transition-all ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3800);
+    }
+
+    function flashValue(id, text) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove("value-flash");
+      void el.offsetWidth;
+      el.classList.add("value-flash");
+    }
+
+    // Live Clock
+    function updateClock() {
+      document.getElementById("liveClock").textContent = formatDateTime(new Date());
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // IndexedDB
+    function initDB() {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = e => {
+        const database = e.target.result;
+        if (!database.objectStoreNames.contains(STORE_NAME)) {
+          database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+        }
+      };
+      req.onsuccess = e => {
+        db = e.target.result;
+        refreshTableAndCount();
+      };
+    }
+
+    function saveTelemetryLog(entry) {
+      if (!db) return;
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).add(entry);
+      tx.oncomplete = () => refreshTableAndCount();
+    }
+
+    function refreshTableAndCount() {
+      if (!db) return;
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const rows = req.result || [];
+        document.getElementById("totalRecordsBadge").textContent = rows.length;
+        const tbody = document.getElementById("dataloggerBody");
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center font-sans text-slate-500">Menunggu data masuk...</td></tr>`;
+          return;
+        }
+        const latest = rows.slice(-25).reverse();
+        tbody.innerHTML = latest.map(r => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="py-2.5 px-4 text-slate-400">${r.id}</td>
+            <td class="py-2.5 px-4 text-slate-300 whitespace-nowrap">${r.timeStr}</td>
+            <td class="py-2.5 px-4 text-right text-white">${Number(r.v_ln_avg).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-white">${Number(r.v_ll_avg).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-amber-300">${Number(r.i_total).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-emerald-400">${Number(r.ptot_kw).toFixed(3)}</td>
+            <td class="py-2.5 px-4 text-right text-slate-200">${Number(r.freq_hz).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-cyan-300">${Number(r.kwh).toFixed(3)}</td>
+            <td class="py-2.5 px-4 text-right text-indigo-300">${Number(r.mwh).toFixed(6)}</td>
+          </tr>
+        `).join("");
+      };
+    }
+
+    // Chart.js
+    function initChart() {
+      const ctx = document.getElementById("realtimeChart").getContext("2d");
+      realtimeChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [
+            { label: "LN-Avg (V)", data: [], borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.1)", tension: 0.3, borderWidth: 2, pointRadius: 0 },
+            { label: "I-Total (A)", data: [], borderColor: "#fbbf24", backgroundColor: "rgba(251,191,36,0.1)", tension: 0.3, borderWidth: 2, pointRadius: 0 },
+            { label: "Daya (kW)", data: [], borderColor: "#34d399", backgroundColor: "rgba(52,211,153,0.1)", tension: 0.3, borderWidth: 2, pointRadius: 0 },
+            { label: "Frekuensi (Hz)", data: [], borderColor: "#a78bfa", backgroundColor: "rgba(167,139,250,0.1)", tension: 0.3, borderWidth: 2, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend: { labels: { color: "#cbd5e1", font: { family: "Inter", size: 11 } } } },
+          scales: {
+            x: { ticks: { color: "#64748b", maxTicksLimit: 10 }, grid: { color: "rgba(51,65,85,0.25)" } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(51,65,85,0.25)" } }
+          }
+        }
+      });
+    }
+
+    function pushChartPoint(label, vLn, iTot, kw, hz) {
+      if (!realtimeChart) initChart();
+      const d = realtimeChart.data;
+      d.labels.push(label);
+      d.datasets[0].data.push(vLn);
+      d.datasets[1].data.push(iTot);
+      d.datasets[2].data.push(kw);
+      d.datasets[3].data.push(hz);
+
+      if (d.labels.length > MAX_CHART_POINTS) {
+        d.labels.shift();
+        d.datasets.forEach(ds => ds.data.shift());
+      }
+      realtimeChart.update("none");
+      document.getElementById("chartPointCount").textContent = `${d.labels.length} / ${MAX_CHART_POINTS} data`;
+    }
+
+    // Status UI
+    function setConnectionUI(connected, labelText) {
+      const dot = document.getElementById("statusDot");
+      const ping = document.getElementById("statusPing");
+      const txt = document.getElementById("statusText");
+      const discBtn = document.getElementById("disconnectBtn");
+      const loginSec = document.getElementById("loginSection");
+      const dashSec = document.getElementById("dashboardSection");
+
+      if (connected) {
+        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400";
+        ping.classList.remove("hidden");
+        txt.className = "text-xs font-bold text-emerald-400 uppercase tracking-wider";
+        txt.textContent = labelText || "Terhubung";
+        discBtn.classList.remove("hidden");
+        discBtn.classList.add("flex");
+        loginSec.classList.add("hidden");
+        dashSec.classList.remove("hidden");
+        setTimeout(() => { dashSec.classList.remove("opacity-0", "translate-y-4"); }, 20);
+      } else {
+        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500";
+        ping.classList.add("hidden");
+        txt.className = "text-xs font-bold text-rose-400 uppercase tracking-wider";
+        txt.textContent = labelText || "Terputus";
+        discBtn.classList.add("hidden");
+        discBtn.classList.remove("flex");
+        dashSec.classList.add("opacity-0", "translate-y-4");
+        setTimeout(() => {
+          dashSec.classList.add("hidden");
+          loginSec.classList.remove("hidden");
+        }, 250);
+      }
+    }
+
+    // MQTT Connect
+    function connectMQTT(cfg) {
+      activeConfig = cfg;
+      const clientId = "web_alismart_" + Math.random().toString(16).substring(2, 10);
+      const telemetryTopic = `${cfg.topicPrefix}/${cfg.mac}/telemetry`;
+      const statusTopic = `${cfg.topicPrefix}/${cfg.mac}/status`;
+
+      document.getElementById("connectBtn").disabled = true;
+      document.getElementById("connectSpinner").classList.remove("hidden");
+      document.getElementById("connectBtnText").textContent = "Menghubungkan...";
+
+      mqttClient = new Paho.Client(cfg.brokerUrl, Number(cfg.brokerPort), "/mqtt", clientId);
+
+      mqttClient.onConnectionLost = () => {
+        setConnectionUI(false, "Terputus");
+        showToast("Koneksi MQTT terputus.", "error");
+      };
+
+      mqttClient.onMessageArrived = (message) => {
+        const topic = message.destinationName;
+        const payloadStr = message.payloadString;
+
+        if (topic === statusTopic) {
+          const stEl = document.getElementById("unitStatusText");
+          stEl.textContent = `Unit: ${payloadStr}`;
+          stEl.className = payloadStr === "online"
+            ? "text-xs font-mono font-semibold text-emerald-400"
+            : "text-xs font-mono font-semibold text-amber-400";
+          return;
+        }
+
+        if (topic === telemetryTopic) {
+          try {
+            const p = JSON.parse(payloadStr);
+            const now = new Date();
+            const shortTime = now.toTimeString().slice(0, 8);
+
+            flashValue("val_ln_avg", Number(p.v_ln_avg || 0).toFixed(2));
+            flashValue("val_ll_avg", Number(p.v_ll_avg || 0).toFixed(2));
+            flashValue("val_freq", Number(p.freq_hz || 0).toFixed(2));
+            flashValue("val_pf", Number(p.pf_total || 0).toFixed(3));
+            flashValue("val_i_total", Number(p.i_total || 0).toFixed(2));
+            flashValue("val_power", Number(p.ptot_kw || 0).toFixed(3));
+            flashValue("val_kwh", Number(p.kwh || 0).toFixed(3));
+            flashValue("val_mwh", Number(p.mwh || 0).toFixed(6));
+
+            flashValue("val_v_rn", Number(p.v_rn || 0).toFixed(1));
+            flashValue("val_v_sn", Number(p.v_sn || 0).toFixed(1));
+            flashValue("val_v_tn", Number(p.v_tn || 0).toFixed(1));
+            flashValue("val_v_rs", Number(p.v_rs || 0).toFixed(1));
+            flashValue("val_v_st", Number(p.v_st || 0).toFixed(1));
+            flashValue("val_v_tr", Number(p.v_tr || 0).toFixed(1));
+            flashValue("val_i_r", Number(p.i_r || 0).toFixed(2));
+            flashValue("val_i_s", Number(p.i_s || 0).toFixed(2));
+            flashValue("val_i_t", Number(p.i_t || 0).toFixed(2));
+
+            const modbusSub = document.getElementById("modbusStatusSub");
+            modbusSub.textContent = p.modbus_ok ? "Modbus: OK" : "Modbus: ERROR";
+            modbusSub.className = p.modbus_ok ? "text-[11px] text-emerald-400" : "text-[11px] text-rose-400";
+
+            pushChartPoint(shortTime, Number(p.v_ln_avg || 0), Number(p.i_total || 0), Number(p.ptot_kw || 0), Number(p.freq_hz || 0));
+
+            saveTelemetryLog({
+              timeStr: formatDateTime(now),
+              v_ln_avg: p.v_ln_avg || 0,
+              v_ll_avg: p.v_ll_avg || 0,
+              i_total: p.i_total || 0,
+              ptot_kw: p.ptot_kw || 0,
+              freq_hz: p.freq_hz || 0,
+              kwh: p.kwh || 0,
+              mwh: p.mwh || 0
+            });
+          } catch (e) {
+            console.error("JSON parse error:", e);
+          }
+        }
+      };
+
+      mqttClient.connect({
+        useSSL: true,
+        userName: cfg.username,
+        password: cfg.password,
+        timeout: 10,
+        onSuccess: () => {
+          document.getElementById("connectBtn").disabled = false;
+          document.getElementById("connectSpinner").classList.add("hidden");
+          document.getElementById("connectBtnText").textContent = "Hubungkan ke Broker";
+
+          document.getElementById("headerMacBadge").textContent = formatMacColon(cfg.mac);
+          document.getElementById("dashMacLabel").textContent = cfg.mac;
+          document.getElementById("activeTopicBadge").textContent = `Topic: ${telemetryTopic}`;
+
+          mqttClient.subscribe(telemetryTopic);
+          mqttClient.subscribe(statusTopic);
+
+          if (!realtimeChart) initChart();
+          setConnectionUI(true, "Terhubung");
+          showToast(`Terhubung ke unit ${cfg.mac}`, "success");
+        },
+        onFailure: (err) => {
+          document.getElementById("connectBtn").disabled = false;
+          document.getElementById("connectSpinner").classList.add("hidden");
+          document.getElementById("connectBtnText").textContent = "Hubungkan ke Broker";
+          showToast(`Gagal terhubung: ${err.errorMessage || "Periksa broker/akun"}`, "error");
+        }
+      });
+    }
+
+    // Event Listeners
+    document.getElementById("togglePassBtn").addEventListener("click", () => {
+      const inp = document.getElementById("mqttPass");
+      inp.type = inp.type === "password" ? "text" : "password";
+    });
+
+    document.getElementById("mqttForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const cfg = {
+        brokerUrl: document.getElementById("brokerUrl").value.trim(),
+        brokerPort: parseInt(document.getElementById("brokerPort").value, 10) || 8084,
+        mac: normalizeMac(document.getElementById("macAddressInput").value),
+        topicPrefix: document.getElementById("topicPrefixInput").value.trim() || "alismart",
+        username: document.getElementById("mqttUser").value.trim(),
+        password: document.getElementById("mqttPass").value
+      };
+      if (!cfg.brokerUrl || !cfg.mac || !cfg.username || !cfg.password) {
+        showToast("Harap lengkapi semua kolom wajib!", "error");
+        return;
+      }
+      connectMQTT(cfg);
+    });
+
+    document.getElementById("disconnectBtn").addEventListener("click", () => {
+      if (mqttClient && mqttClient.isConnected()) {
+        mqttClient.disconnect();
+      }
+      setConnectionUI(false, "Terputus");
+    });
+
+    document.getElementById("resetChartBtn").addEventListener("click", () => {
+      if (!realtimeChart) return;
+      realtimeChart.data.labels = [];
+      realtimeChart.data.datasets.forEach(ds => ds.data = []);
+      realtimeChart.update();
+      document.getElementById("chartPointCount").textContent = `0 / ${MAX_CHART_POINTS} data`;
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      if (!db) return;
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => {
+        const rows = req.result || [];
+        if (rows.length === 0) {
+          showToast("Belum ada data untuk diekspor.", "info");
+          return;
+        }
+        const header = "No,Waktu,LN-Avg(V),LL-Avg(V),I-Total(A),Daya(kW),Frekuensi(Hz),kWh,MWh\n";
+        const body = rows.map(r => `${r.id},"${r.timeStr}",${r.v_ln_avg},${r.v_ll_avg},${r.i_total},${r.ptot_kw},${r.freq_hz},${r.kwh},${r.mwh}`).join("\n");
+        const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `AliSmartEnergy_${activeConfig ? activeConfig.mac : "log"}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+    });
+
+    document.getElementById("openDeleteModalBtn").addEventListener("click", () => {
+      document.getElementById("deleteModal").classList.remove("hidden");
+      document.getElementById("deleteModal").classList.add("flex");
+    });
+    document.getElementById("cancelDeleteBtn").addEventListener("click", () => {
+      document.getElementById("deleteModal").classList.add("hidden");
+      document.getElementById("deleteModal").classList.remove("flex");
+    });
+    document.getElementById("confirmDeleteBtn").addEventListener("click", () => {
+      if (!db) return;
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => {
+        refreshTableAndCount();
+        document.getElementById("deleteModal").classList.add("hidden");
+        document.getElementById("deleteModal").classList.remove("flex");
+        showToast("Database berhasil dikosongkan.", "success");
+      };
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initDB();
+      const urlMac    = normalizeMac(getUrlParam('mac'));
+      const urlNama   = getUrlParam('nama');
+      const urlBroker = getUrlParam('broker').trim();
+      const urlPort   = parseInt(getUrlParam('port'), 10);
+      const urlUser   = getUrlParam('user').trim();
+      const urlPass   = getUrlParam('pass');
+      const urlPrefix = getUrlParam('prefix').trim();
+
+      if (urlNama) {
+        document.getElementById('headerBrandTitle').textContent = `Ali Smart Energy — ${urlNama}`;
+        document.title = `${urlNama} — Ali Smart Energy`;
+      }
+
+      const effectiveCfg = {
+        brokerUrl: urlBroker || baseCfg.brokerUrl,
+        brokerPort: (!isNaN(urlPort) && urlPort > 0) ? urlPort : baseCfg.brokerPort,
+        username: urlUser || baseCfg.username,
+        password: urlPass || baseCfg.password,
+        topicPrefix: urlPrefix || baseCfg.topicPrefix
+      };
+
+      document.getElementById('brokerUrl').value = effectiveCfg.brokerUrl;
+      document.getElementById('brokerPort').value = effectiveCfg.brokerPort;
+      document.getElementById('topicPrefixInput').value = effectiveCfg.topicPrefix;
+      document.getElementById('mqttUser').value = effectiveCfg.username;
+      document.getElementById('mqttPass').value = effectiveCfg.password;
+      document.getElementById('macAddressInput').value = urlMac;
+
+      if (urlMac && effectiveCfg.brokerUrl && effectiveCfg.username && effectiveCfg.password) {
+        connectMQTT({ ...effectiveCfg, mac: urlMac });
+      }
+    });
+  </script>
 </body>
 </html>
+```
