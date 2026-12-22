@@ -396,13 +396,11 @@
     lucide.createIcons();
 
     /* =====================================================================
-       KONFIGURASI PENJUAL (ISI SEBELUM UPLOAD KE GITHUB / NETLIFY)
+       KONFIGURASI PENJUAL (TANPA USERNAME & PASSWORD)
        ===================================================================== */
     const baseCfg = {
-      brokerUrl: "q21124fb.ala.asia-southeast1.emqxsl.com",     // Contoh: "xxxxxxxx.ala.asia-southeast1.emqxsl.com"
-      brokerPort: 8084,  // Port WSS EMQX
-      username: "ali_user",      // Username MQTT EMQX
-      password: "smart1234",      // Password MQTT EMQX
+      brokerUrl: "q21124fb.ala.asia-southeast1.emqxsl.com",
+      brokerPort: 8084, // Port WSS EMQX
       topicPrefix: "alismart"
     };
 
@@ -414,6 +412,7 @@
     let db = null;
     let realtimeChart = null;
     let activeConfig = null;
+    let isManualDisconnect = false;
 
     function normalizeMac(raw) {
       return raw ? String(raw).replace(/[^0-9a-fA-F]/g, "").toUpperCase() : "";
@@ -427,6 +426,32 @@
     function formatDateTime(d) {
       const pad = n => String(n).padStart(2, '0');
       return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+    }
+    function safeNum(v, fallback = 0) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fallback;
+    }
+    function setConnectLoading(isLoading) {
+      const btn = document.getElementById("connectBtn");
+      const spinner = document.getElementById("connectSpinner");
+      const txt = document.getElementById("connectBtnText");
+      if (btn) btn.disabled = isLoading;
+      if (spinner) spinner.classList.toggle("hidden", !isLoading);
+      if (txt) txt.textContent = isLoading ? "Menghubungkan..." : "Hubungkan ke Broker";
+    }
+    function formatMacColon(hex) {
+      return (hex && hex.length === 12) ? hex.match(/.{1,2}/g).join(":") : (hex || "—");
+    }
+    function getUrlParam(name) {
+      return new URLSearchParams(window.location.search).get(name) || "";
+    }
+    function formatDateTime(d) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+    }
+    function safeNum(v, fallback = 0) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fallback;
     }
 
     function showToast(msg, type = "info") {
@@ -508,13 +533,13 @@
           <tr class="hover:bg-slate-800/40">
             <td class="py-2.5 px-4 text-slate-400">${r.id}</td>
             <td class="py-2.5 px-4 text-slate-300 whitespace-nowrap">${r.timeStr}</td>
-            <td class="py-2.5 px-4 text-right text-white">${Number(r.v_ln_avg).toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right text-white">${Number(r.v_ll_avg).toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right text-amber-300">${Number(r.i_total).toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right text-emerald-400">${Number(r.ptot_kw).toFixed(3)}</td>
-            <td class="py-2.5 px-4 text-right text-slate-200">${Number(r.freq_hz).toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right text-cyan-300">${Number(r.kwh).toFixed(3)}</td>
-            <td class="py-2.5 px-4 text-right text-indigo-300">${Number(r.mwh).toFixed(6)}</td>
+            <td class="py-2.5 px-4 text-right text-white">${safeNum(r.v_ln_avg).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-white">${safeNum(r.v_ll_avg).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-amber-300">${safeNum(r.i_total).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-emerald-400">${safeNum(r.ptot_kw).toFixed(3)}</td>
+            <td class="py-2.5 px-4 text-right text-slate-200">${safeNum(r.freq_hz).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-cyan-300">${safeNum(r.kwh).toFixed(3)}</td>
+            <td class="py-2.5 px-4 text-right text-indigo-300">${safeNum(r.mwh).toFixed(6)}</td>
           </tr>
         `).join("");
       };
@@ -522,7 +547,13 @@
 
     // Chart.js
     function initChart() {
-      const ctx = document.getElementById("realtimeChart").getContext("2d");
+      const canvas = document.getElementById("realtimeChart");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (realtimeChart) {
+        realtimeChart.resize();
+        return;
+      }
       realtimeChart = new Chart(ctx, {
         type: "line",
         data: {
@@ -549,17 +580,19 @@
 
     function pushChartPoint(label, vLn, iTot, kw, hz) {
       if (!realtimeChart) initChart();
+      if (!realtimeChart) return;
       const d = realtimeChart.data;
       d.labels.push(label);
-      d.datasets[0].data.push(vLn);
-      d.datasets[1].data.push(iTot);
-      d.datasets[2].data.push(kw);
-      d.datasets[3].data.push(hz);
+      d.datasets[0].data.push(safeNum(vLn));
+      d.datasets[1].data.push(safeNum(iTot));
+      d.datasets[2].data.push(safeNum(kw));
+      d.datasets[3].data.push(safeNum(hz));
 
       if (d.labels.length > MAX_CHART_POINTS) {
         d.labels.shift();
         d.datasets.forEach(ds => ds.data.shift());
       }
+      realtimeChart.resize();
       realtimeChart.update("none");
       document.getElementById("chartPointCount").textContent = `${d.labels.length} / ${MAX_CHART_POINTS} data`;
     }
@@ -582,7 +615,10 @@
         discBtn.classList.add("flex");
         loginSec.classList.add("hidden");
         dashSec.classList.remove("hidden");
-        setTimeout(() => { dashSec.classList.remove("opacity-0", "translate-y-4"); }, 20);
+        setTimeout(() => {
+          dashSec.classList.remove("opacity-0", "translate-y-4");
+          if (realtimeChart) realtimeChart.resize();
+        }, 50);
       } else {
         dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500";
         ping.classList.add("hidden");
@@ -598,26 +634,43 @@
       }
     }
 
-    // MQTT Connect
+    // MQTT Connect (Read-Only view_<MAC_HEX>)
     function connectMQTT(cfg) {
+      try {
+        if (mqttClient && mqttClient.isConnected()) {
+          isManualDisconnect = true;
+          mqttClient.disconnect();
+        }
+      } catch (_) {}
+
+      isManualDisconnect = false;
       activeConfig = cfg;
       const clientId = "web_alismart_" + Math.random().toString(16).substring(2, 10);
       const telemetryTopic = `${cfg.topicPrefix}/${cfg.mac}/telemetry`;
       const statusTopic = `${cfg.topicPrefix}/${cfg.mac}/status`;
 
-      document.getElementById("connectBtn").disabled = true;
-      document.getElementById("connectSpinner").classList.remove("hidden");
-      document.getElementById("connectBtnText").textContent = "Menghubungkan...";
+      setConnectLoading(true);
 
-      mqttClient = new Paho.Client(cfg.brokerUrl, Number(cfg.brokerPort), "/mqtt", clientId);
+      try {
+        mqttClient = new Paho.Client(cfg.brokerUrl, Number(cfg.brokerPort), "/mqtt", clientId);
+      } catch (e) {
+        setConnectLoading(false);
+        showToast("Format Broker URL / Port tidak valid.", "error");
+        return;
+      }
 
-      mqttClient.onConnectionLost = () => {
+      mqttClient.onConnectionLost = (resp) => {
+        setConnectLoading(false);
         setConnectionUI(false, "Terputus");
+        if (isManualDisconnect) {
+          isManualDisconnect = false;
+          return;
+        }
+        const reason = (resp && resp.errorMessage)
+          ? `Alasan: ${resp.errorMessage}`
+          : "Sinyal internet terputus atau kuota server/broker MQTT telah habis.";
         showToast("Koneksi MQTT terputus.", "error");
-        showAlertPopup(
-          "Koneksi Server Terputus",
-          "Sinyal internet terputus atau kuota server/broker MQTT telah habis."
-        );
+        showAlertPopup("Koneksi Server Terputus", reason);
       };
 
       mqttClient.onMessageArrived = (message) => {
@@ -625,17 +678,18 @@
         const payloadStr = message.payloadString;
 
         if (topic === statusTopic) {
+          const cleanStatus = String(payloadStr || "").trim().toLowerCase();
           const stEl = document.getElementById("unitStatusText");
           stEl.textContent = `Unit: ${payloadStr}`;
-          stEl.className = payloadStr === "online"
+          stEl.className = cleanStatus === "online"
             ? "text-xs font-mono font-semibold text-emerald-400"
             : "text-xs font-mono font-semibold text-amber-400";
 
-          // Jika ESP32 kehilangan sinyal / offline, otomatis kembali ke form login
-          if (payloadStr.trim().toLowerCase() === "offline") {
-            if (mqttClient && mqttClient.isConnected()) {
-              mqttClient.disconnect();
-            }
+          if (cleanStatus === "offline") {
+            isManualDisconnect = true;
+            try {
+              if (mqttClient && mqttClient.isConnected()) mqttClient.disconnect();
+            } catch (_) {}
             setConnectionUI(false, "Unit Offline");
             showToast("Sinyal ESP32 terputus (offline). Kembali ke menu koneksi.", "error");
             showAlertPopup(
@@ -652,40 +706,49 @@
             const now = new Date();
             const shortTime = now.toTimeString().slice(0, 8);
 
-            flashValue("val_ln_avg", Number(p.v_ln_avg || 0).toFixed(2));
-            flashValue("val_ll_avg", Number(p.v_ll_avg || 0).toFixed(2));
-            flashValue("val_freq", Number(p.freq_hz || 0).toFixed(2));
-            flashValue("val_pf", Number(p.pf_total || 0).toFixed(3));
-            flashValue("val_i_total", Number(p.i_total || 0).toFixed(2));
-            flashValue("val_power", Number(p.ptot_kw || 0).toFixed(3));
-            flashValue("val_kwh", Number(p.kwh || 0).toFixed(3));
-            flashValue("val_mwh", Number(p.mwh || 0).toFixed(6));
+            const vLn = safeNum(p.v_ln_avg);
+            const vLl = safeNum(p.v_ll_avg);
+            const hz  = safeNum(p.freq_hz);
+            const pf  = safeNum(p.pf_total);
+            const iTot = safeNum(p.i_total);
+            const kw  = safeNum(p.ptot_kw);
+            const kwh = safeNum(p.kwh);
+            const mwh = safeNum(p.mwh);
 
-            flashValue("val_v_rn", Number(p.v_rn || 0).toFixed(1));
-            flashValue("val_v_sn", Number(p.v_sn || 0).toFixed(1));
-            flashValue("val_v_tn", Number(p.v_tn || 0).toFixed(1));
-            flashValue("val_v_rs", Number(p.v_rs || 0).toFixed(1));
-            flashValue("val_v_st", Number(p.v_st || 0).toFixed(1));
-            flashValue("val_v_tr", Number(p.v_tr || 0).toFixed(1));
-            flashValue("val_i_r", Number(p.i_r || 0).toFixed(2));
-            flashValue("val_i_s", Number(p.i_s || 0).toFixed(2));
-            flashValue("val_i_t", Number(p.i_t || 0).toFixed(2));
+            flashValue("val_ln_avg", vLn.toFixed(2));
+            flashValue("val_ll_avg", vLl.toFixed(2));
+            flashValue("val_freq", hz.toFixed(2));
+            flashValue("val_pf", pf.toFixed(3));
+            flashValue("val_i_total", iTot.toFixed(2));
+            flashValue("val_power", kw.toFixed(3));
+            flashValue("val_kwh", kwh.toFixed(3));
+            flashValue("val_mwh", mwh.toFixed(6));
+
+            flashValue("val_v_rn", safeNum(p.v_rn).toFixed(1));
+            flashValue("val_v_sn", safeNum(p.v_sn).toFixed(1));
+            flashValue("val_v_tn", safeNum(p.v_tn).toFixed(1));
+            flashValue("val_v_rs", safeNum(p.v_rs).toFixed(1));
+            flashValue("val_v_st", safeNum(p.v_st).toFixed(1));
+            flashValue("val_v_tr", safeNum(p.v_tr).toFixed(1));
+            flashValue("val_i_r", safeNum(p.i_r).toFixed(2));
+            flashValue("val_i_s", safeNum(p.i_s).toFixed(2));
+            flashValue("val_i_t", safeNum(p.i_t).toFixed(2));
 
             const modbusSub = document.getElementById("modbusStatusSub");
             modbusSub.textContent = p.modbus_ok ? "Modbus: OK" : "Modbus: ERROR";
             modbusSub.className = p.modbus_ok ? "text-[11px] text-emerald-400" : "text-[11px] text-rose-400";
 
-            pushChartPoint(shortTime, Number(p.v_ln_avg || 0), Number(p.i_total || 0), Number(p.ptot_kw || 0), Number(p.freq_hz || 0));
+            pushChartPoint(shortTime, vLn, iTot, kw, hz);
 
             saveTelemetryLog({
               timeStr: formatDateTime(now),
-              v_ln_avg: p.v_ln_avg || 0,
-              v_ll_avg: p.v_ll_avg || 0,
-              i_total: p.i_total || 0,
-              ptot_kw: p.ptot_kw || 0,
-              freq_hz: p.freq_hz || 0,
-              kwh: p.kwh || 0,
-              mwh: p.mwh || 0
+              v_ln_avg: vLn,
+              v_ll_avg: vLl,
+              i_total: iTot,
+              ptot_kw: kw,
+              freq_hz: hz,
+              kwh,
+              mwh
             });
           } catch (e) {
             console.error("JSON parse error:", e);
@@ -699,9 +762,7 @@
         password: cfg.password,
         timeout: 10,
         onSuccess: () => {
-          document.getElementById("connectBtn").disabled = false;
-          document.getElementById("connectSpinner").classList.add("hidden");
-          document.getElementById("connectBtnText").textContent = "Hubungkan ke Broker";
+          setConnectLoading(false);
 
           document.getElementById("headerMacBadge").textContent = formatMacColon(cfg.mac);
           document.getElementById("dashMacLabel").textContent = cfg.mac;
@@ -710,19 +771,17 @@
           mqttClient.subscribe(telemetryTopic);
           mqttClient.subscribe(statusTopic);
 
-          if (!realtimeChart) initChart();
           setConnectionUI(true, "Terhubung");
-          showToast(`Terhubung ke unit ${cfg.mac}`, "success");
+          setTimeout(() => initChart(), 80);
+          showToast(`Terhubung ke unit ${cfg.mac} (Read-Only)`, "success");
         },
         onFailure: (err) => {
-          document.getElementById("connectBtn").disabled = false;
-          document.getElementById("connectSpinner").classList.add("hidden");
-          document.getElementById("connectBtnText").textContent = "Hubungkan ke Broker";
-          const errMsg = err.errorMessage || "Periksa broker/akun atau kuota server";
+          setConnectLoading(false);
+          const errMsg = (err && err.errorMessage) ? err.errorMessage : "Periksa broker/akun atau kuota server";
           showToast(`Gagal terhubung: ${errMsg}`, "error");
           showAlertPopup(
             "Gagal Terhubung ke Broker",
-            `Alasan: ${errMsg}. Pastikan internet aktif dan kuota server masih tersedia.`
+            `Alasan: ${errMsg}. Pastikan username/password benar, internet aktif, dan kuota server tersedia.`
           );
         }
       });
@@ -742,19 +801,31 @@
 
     document.getElementById("mqttForm").addEventListener("submit", e => {
       e.preventDefault();
+      const mac = normalizeMac(document.getElementById("macAddressInput").value);
       const cfg = {
         brokerUrl: document.getElementById("brokerUrl").value.trim(),
         brokerPort: parseInt(document.getElementById("brokerPort").value, 10) || 8084,
-        mac: normalizeMac(document.getElementById("macAddressInput").value),
+        mac,
         topicPrefix: document.getElementById("topicPrefixInput").value.trim() || "alismart",
         username: document.getElementById("mqttUser").value.trim(),
         password: document.getElementById("mqttPass").value
       };
-      if (!cfg.brokerUrl || !cfg.mac || !cfg.username || !cfg.password) {
-        showToast("Harap lengkapi semua kolom wajib!", "error");
+      if (!cfg.brokerUrl || !cfg.mac || cfg.mac.length !== 12 || !cfg.username || !cfg.password) {
+        showToast("Harap lengkapi semua kolom wajib (MAC harus 12 karakter HEX)!", "error");
         return;
       }
       connectMQTT(cfg);
+    });
+
+    document.getElementById("disconnectBtn").addEventListener("click", () => {
+      isManualDisconnect = true;
+      try {
+        if (mqttClient && mqttClient.isConnected()) {
+          mqttClient.disconnect();
+        }
+      } catch (_) {}
+      setConnectionUI(false, "Terputus");
+      showToast("Koneksi diputus.", "info");
     });
 
     document.getElementById("disconnectBtn").addEventListener("click", () => {
@@ -820,8 +891,6 @@
       const urlNama   = getUrlParam('nama');
       const urlBroker = getUrlParam('broker').trim();
       const urlPort   = parseInt(getUrlParam('port'), 10);
-      const urlUser   = getUrlParam('user').trim();
-      const urlPass   = getUrlParam('pass');
       const urlPrefix = getUrlParam('prefix').trim();
 
       if (urlNama) {
@@ -829,26 +898,16 @@
         document.title = `${urlNama} — Ali Smart Energy`;
       }
 
-      const effectiveCfg = {
-        brokerUrl: urlBroker || baseCfg.brokerUrl,
-        brokerPort: (!isNaN(urlPort) && urlPort > 0) ? urlPort : baseCfg.brokerPort,
-        username: urlUser || baseCfg.username,
-        password: urlPass || baseCfg.password,
-        topicPrefix: urlPrefix || baseCfg.topicPrefix
-      };
-
-      document.getElementById('brokerUrl').value = effectiveCfg.brokerUrl;
-      document.getElementById('brokerPort').value = effectiveCfg.brokerPort;
-      document.getElementById('topicPrefixInput').value = effectiveCfg.topicPrefix;
-      document.getElementById('mqttUser').value = effectiveCfg.username;
-      document.getElementById('mqttPass').value = effectiveCfg.password;
+      document.getElementById('brokerUrl').value = urlBroker || baseCfg.brokerUrl;
+      document.getElementById('brokerPort').value = (!isNaN(urlPort) && urlPort > 0) ? urlPort : baseCfg.brokerPort;
+      document.getElementById('topicPrefixInput').value = urlPrefix || baseCfg.topicPrefix;
       document.getElementById('macAddressInput').value = urlMac;
 
-      if (urlMac && effectiveCfg.brokerUrl && effectiveCfg.username && effectiveCfg.password) {
-        connectMQTT({ ...effectiveCfg, mac: urlMac });
+      // Isi otomatis username read-only view_<MAC_HEX> tanpa password di URL
+      if (urlMac) {
+        document.getElementById('mqttUser').value = `view_${urlMac}`;
       }
     });
   </script>
 </body>
 </html>
-
