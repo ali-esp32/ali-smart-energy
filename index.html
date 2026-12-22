@@ -765,9 +765,27 @@
           showToast("Belum ada data untuk diekspor.", "info");
           return;
         }
-        const header = "No,Waktu,LN-Avg(V),LL-Avg(V),I-Total(A),Daya(kW),Frekuensi(Hz),kWh,MWh\n";
-        const body = rows.map(r => `${r.id},"${r.timeStr}",${r.v_ln_avg},${r.v_ll_avg},${r.i_total},${r.ptot_kw},${r.freq_hz},${r.kwh},${r.mwh}`).join("\n");
-        const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
+        const sep = ";";
+        const header = [
+          "No", "Waktu", "LN-Avg(V)", "LL-Avg(V)",
+          "I-Total(A)", "Daya(kW)", "Frekuensi(Hz)", "kWh", "MWh"
+        ].join(sep) + "\n";
+
+        const fmtNum = (v, dec) => safeNum(v).toFixed(dec).replace(".", ",");
+        const body = rows.map(r => [
+          r.id,
+          `"${String(r.timeStr || "").replace(/"/g, '""')}"`,
+          fmtNum(r.v_ln_avg, 2),
+          fmtNum(r.v_ll_avg, 2),
+          fmtNum(r.i_total, 2),
+          fmtNum(r.ptot_kw, 3),
+          fmtNum(r.freq_hz, 2),
+          fmtNum(r.kwh, 3),
+          fmtNum(r.mwh, 6)
+        ].join(sep)).join("\n");
+
+        const csvContent = "sep=" + sep + "\n" + header + body;
+        const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
