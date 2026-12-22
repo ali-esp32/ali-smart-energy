@@ -103,6 +103,29 @@
     </div>
   </div>
 
+  <!-- MODAL POP-UP PERINGATAN KONEKSI / KUOTA CLOUD -->
+  <div id="alertPopupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div class="tech-card rounded-2xl max-w-md w-full p-6 border-amber-500/40">
+      <div class="flex items-center gap-3 text-amber-400 mb-3">
+        <div class="p-2.5 bg-amber-500/15 rounded-xl border border-amber-500/30">
+          <i data-lucide="wifi-off" class="w-6 h-6"></i>
+        </div>
+        <h3 id="alertPopupTitle" class="text-lg font-bold text-slate-100">Koneksi Terputus</h3>
+      </div>
+      <p id="alertPopupReason" class="text-xs font-mono text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2 mb-3">
+        Sinyal atau internet ESP32 terputus.
+      </p>
+      <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-200/95 leading-relaxed mb-5">
+        <strong>Catatan Kuota Cloud:</strong> Layanan bawaan menggunakan EMQX Serverless gratis (interval kirim 10 detik) dengan kuota bulanan terbatas. Hubungi penjual untuk upgrade ke paket berbayar tanpa batas.
+      </div>
+      <div class="flex justify-end">
+        <button id="closeAlertPopupBtn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-sky-600 hover:bg-sky-500 cursor-pointer">
+          Mengerti
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- HEADER -->
   <header class="sticky top-0 z-30 bg-[#04070d]/85 backdrop-blur-xl border-b border-slate-800/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
@@ -376,7 +399,7 @@
        KONFIGURASI PENJUAL (ISI SEBELUM UPLOAD KE GITHUB / NETLIFY)
        ===================================================================== */
     const baseCfg = {
-      brokerUrl: "q21124fb.ala.asia-southeast1.emqxsl.com",     // Contoh: "xxxxxxxx.ala.asia-southeast1.emqxsl.com"
+      brokerUrl: "https://ala.asia-southeast1.emqxsl.com:8084/mqtt",     // Contoh: "xxxxxxxx.ala.asia-southeast1.emqxsl.com"
       brokerPort: 8084,  // Port WSS EMQX
       username: "ali_user",      // Username MQTT EMQX
       password: "smart1234",      // Password MQTT EMQX
@@ -418,6 +441,15 @@
       el.textContent = msg;
       container.appendChild(el);
       setTimeout(() => { el.remove(); }, 3800);
+    }
+
+    function showAlertPopup(title, reason) {
+      document.getElementById("alertPopupTitle").textContent = title;
+      document.getElementById("alertPopupReason").textContent = reason;
+      const modal = document.getElementById("alertPopupModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
     }
 
     function flashValue(id, text) {
@@ -582,6 +614,10 @@
       mqttClient.onConnectionLost = () => {
         setConnectionUI(false, "Terputus");
         showToast("Koneksi MQTT terputus.", "error");
+        showAlertPopup(
+          "Koneksi Server Terputus",
+          "Sinyal internet terputus atau kuota server/broker MQTT telah habis."
+        );
       };
 
       mqttClient.onMessageArrived = (message) => {
@@ -594,6 +630,19 @@
           stEl.className = payloadStr === "online"
             ? "text-xs font-mono font-semibold text-emerald-400"
             : "text-xs font-mono font-semibold text-amber-400";
+
+          // Jika ESP32 kehilangan sinyal / offline, otomatis kembali ke form login
+          if (payloadStr.trim().toLowerCase() === "offline") {
+            if (mqttClient && mqttClient.isConnected()) {
+              mqttClient.disconnect();
+            }
+            setConnectionUI(false, "Unit Offline");
+            showToast("Sinyal ESP32 terputus (offline). Kembali ke menu koneksi.", "error");
+            showAlertPopup(
+              "Sinyal ESP32 Terputus",
+              "Unit ESP32 sedang offline, tidak ada internet, atau kuota broker habis."
+            );
+          }
           return;
         }
 
@@ -669,12 +718,23 @@
           document.getElementById("connectBtn").disabled = false;
           document.getElementById("connectSpinner").classList.add("hidden");
           document.getElementById("connectBtnText").textContent = "Hubungkan ke Broker";
-          showToast(`Gagal terhubung: ${err.errorMessage || "Periksa broker/akun"}`, "error");
+          const errMsg = err.errorMessage || "Periksa broker/akun atau kuota server";
+          showToast(`Gagal terhubung: ${errMsg}`, "error");
+          showAlertPopup(
+            "Gagal Terhubung ke Broker",
+            `Alasan: ${errMsg}. Pastikan internet aktif dan kuota server masih tersedia.`
+          );
         }
       });
     }
 
     // Event Listeners
+    document.getElementById("closeAlertPopupBtn").addEventListener("click", () => {
+      const modal = document.getElementById("alertPopupModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    });
+
     document.getElementById("togglePassBtn").addEventListener("click", () => {
       const inp = document.getElementById("mqttPass");
       inp.type = inp.type === "password" ? "text" : "password";
@@ -791,4 +851,4 @@
   </script>
 </body>
 </html>
-
+```
