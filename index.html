@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
@@ -73,7 +72,6 @@
       100% { color: inherit; text-shadow: none; }
     }
 
-    .collapsible-section { transition: all 0.45s cubic-bezier(0.4, 0, 0.2, 1); overflow: hidden; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #090e1a; }
     ::-webkit-scrollbar-thumb { background: #26334d; border-radius: 9999px; }
@@ -86,7 +84,7 @@
 
   <!-- MODAL HAPUS DATABASE -->
   <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
-    <div class="tech-card rounded-2xl max-w-md w-full p-6 border-rose-500/30" id="deleteModalCard">
+    <div class="tech-card rounded-2xl max-w-md w-full p-6 border-rose-500/30">
       <div class="flex items-center gap-3 text-rose-400 mb-3">
         <div class="p-2.5 bg-rose-500/15 rounded-xl border border-rose-500/30">
           <i data-lucide="alert-triangle" class="w-6 h-6"></i>
@@ -113,10 +111,10 @@
         <h3 id="alertPopupTitle" class="text-lg font-bold text-slate-100">Koneksi Terputus</h3>
       </div>
       <p id="alertPopupReason" class="text-xs font-mono text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2 mb-3">
-        Sinyal atau internet ESP32 terputus.
+        Sinyal atau internet ESP32 terputus, atau kuota broker habis.
       </p>
       <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-200/95 leading-relaxed mb-5">
-        <strong>Catatan Kuota Cloud:</strong> Layanan bawaan menggunakan EMQX Serverless gratis (interval kirim 10 detik) dengan kuota bulanan terbatas. Hubungi penjual untuk upgrade ke paket berbayar tanpa batas.
+        <strong>Catatan Kuota Cloud:</strong> Layanan bawaan menggunakan EMQX Serverless gratis (interval kirim 10 detik) dengan kuota bulanan terbatas. Jika kuota broker habis, koneksi atau pengiriman data dapat terhenti. Hubungi penjual untuk upgrade ke paket berbayar tanpa batas.
       </div>
       <div class="flex justify-end">
         <button id="closeAlertPopupBtn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-sky-600 hover:bg-sky-500 cursor-pointer">
@@ -161,7 +159,7 @@
               <span id="statusPing" class="hidden animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span id="statusDot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
             </span>
-            <span id="statusText" class="text-xs font-bold text-rose-400 uppercase tracking-wider">Terputus</span>
+            <span id="statusText" class="text-xs font-bold text-rose-400 uppercase tracking-wider">Menghubungkan</span>
           </div>
 
           <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700/70 px-3 py-2 rounded-xl">
@@ -169,275 +167,200 @@
             <span id="unitStatusText" class="text-xs font-mono font-semibold text-slate-400">Unit: Unknown</span>
           </div>
 
-          <button id="disconnectBtn" type="button" class="hidden items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-rose-200 bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/50 cursor-pointer">
-            <i data-lucide="power-off" class="w-4 h-4 text-rose-400"></i> Disconnect
+          <button id="reconnectBtn" type="button" class="items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-sky-200 bg-sky-600/20 hover:bg-sky-600/35 border border-sky-500/50 cursor-pointer flex">
+            <i data-lucide="refresh-cw" class="w-4 h-4 text-sky-400"></i> Hubungkan Ulang
           </button>
         </div>
       </div>
     </div>
   </header>
 
-  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
 
-    <!-- FORM AUTENTIKASI -->
-    <section id="loginSection" class="collapsible-section max-w-2xl mx-auto my-6">
-      <div class="tech-card rounded-3xl">
-        <div class="px-6 py-5 border-b border-slate-800/80 bg-slate-900/60 flex items-center justify-between gap-4">
-          <div class="flex items-center gap-3.5">
-            <div class="p-2.5 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/30">
-              <i data-lucide="shield-check" class="w-5 h-5"></i>
-            </div>
-            <div>
-              <h2 class="text-base sm:text-lg font-bold text-white">Autentikasi Broker &amp; Unit</h2>
-              <p class="text-xs text-slate-400">Tautan unik pembeli: <code>?mac=A1B2C3D4E5F6&amp;nama=NamaPT</code></p>
-            </div>
-          </div>
-          <span class="hidden sm:inline-block text-[11px] font-mono font-bold uppercase px-3 py-1 rounded-lg bg-sky-500/10 text-sky-300 border border-sky-500/25">WSS / TLS</span>
+    <!-- BANNER JIKA MAC BELUM ADA DI URL -->
+    <section id="missingMacBanner" class="hidden tech-card rounded-2xl p-5 border-amber-500/40">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="p-2.5 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">
+          <i data-lucide="link-2" class="w-5 h-5"></i>
         </div>
-
-        <form id="mqttForm" class="p-6 space-y-4" novalidate>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="sm:col-span-2">
-              <label for="brokerUrl" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Broker URL *</label>
-              <input type="text" id="brokerUrl" required placeholder="xxxxxxxx.ala.asia-southeast1.emqxsl.com"
-                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm text-white focus:outline-none focus:border-sky-400" />
-            </div>
-            <div>
-              <label for="brokerPort" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Port WSS *</label>
-              <input type="number" id="brokerPort" required value="8084"
-                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm font-mono text-white focus:outline-none focus:border-sky-400" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="macAddressInput" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">MAC Address ESP32 *</label>
-              <input type="text" id="macAddressInput" required placeholder="A1B2C3D4E5F6"
-                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm font-mono uppercase text-white focus:outline-none focus:border-sky-400" />
-            </div>
-            <div>
-              <label for="topicPrefixInput" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Topic Prefix *</label>
-              <input type="text" id="topicPrefixInput" required value="alismart"
-                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm font-mono text-white focus:outline-none focus:border-sky-400" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="mqttUser" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Username *</label>
-              <input type="text" id="mqttUser" required placeholder="Username EMQX"
-                class="w-full px-4 py-2.5 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm text-white focus:outline-none focus:border-sky-400" />
-            </div>
-            <div>
-              <label for="mqttPass" class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Password *</label>
-              <div class="relative">
-                <input type="password" id="mqttPass" required autocomplete="off" placeholder="Password EMQX"
-                  class="w-full px-4 py-2.5 pr-10 bg-[#04070d]/90 border border-slate-700/80 rounded-xl text-sm text-white focus:outline-none focus:border-sky-400" />
-                <button type="button" id="togglePassBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-sky-400 cursor-pointer">
-                  <i data-lucide="eye" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-200/90 leading-relaxed">
-            <strong>Catatan Kuota Cloud:</strong> Layanan bawaan menggunakan EMQX Serverless gratis (interval kirim 10 detik) dengan kuota bulanan terbatas. Hubungi penjual untuk upgrade ke paket berbayar tanpa batas.
-          </div>
-
-          <button type="submit" id="connectBtn"
-            class="w-full py-3.5 px-5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2">
-            <span id="connectBtnIcon"><i data-lucide="plug-zap" class="w-4 h-4"></i></span>
-            <svg id="connectSpinner" class="hidden animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-            </svg>
-            <span id="connectBtnText">Hubungkan ke Broker</span>
+        <div class="flex-grow">
+          <h2 class="text-sm font-bold text-white">MAC Address Unit Belum Terdeteksi</h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Gunakan tautan unik pembeli: <code class="text-sky-300">?mac=A1B2C3D4E5F6&amp;nama=NamaPT</code> atau masukkan MAC di bawah.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="quickMacInput" type="text" placeholder="A1B2C3D4E5F6" maxlength="17"
+            class="px-3 py-2 rounded-xl bg-[#04070d] border border-slate-700 text-xs font-mono uppercase text-white focus:outline-none focus:border-sky-400 w-36" />
+          <button id="applyQuickMacBtn" type="button"
+            class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 cursor-pointer">
+            Buka
           </button>
-        </form>
+        </div>
       </div>
     </section>
 
-    <!-- DASHBOARD UTAMA -->
-    <section id="dashboardSection" class="hidden opacity-0 translate-y-4 transition-all duration-500 space-y-6">
-
-      <!-- 1. RINGKASAN UTAMA -->
-      <div class="flex flex-col">
-        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
-          <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-400">
-            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-            Ringkasan Telemetri (<span id="dashMacLabel" class="font-mono">—</span>)
-          </span>
-          <span id="activeTopicBadge" class="text-[11px] font-mono text-sky-300 bg-slate-900/90 px-2.5 py-0.5 rounded-md border border-slate-700/80">Topic: —</span>
-        </div>
-
-        <div class="tech-card rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-300">Tegangan LN-Avg</span>
-            <div class="font-mono"><span id="val_ln_avg" class="text-lg font-bold text-white">0.00</span> <span class="text-xs text-slate-400">V</span></div>
-          </div>
-          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-300">Tegangan LL-Avg</span>
-            <div class="font-mono"><span id="val_ll_avg" class="text-lg font-bold text-white">0.00</span> <span class="text-xs text-slate-400">V</span></div>
-          </div>
-          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-300">Frekuensi</span>
-            <div class="font-mono"><span id="val_freq" class="text-lg font-bold text-white">0.00</span> <span class="text-xs text-slate-400">Hz</span></div>
-          </div>
-          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-300">Power Factor (PF)</span>
-            <div class="font-mono"><span id="val_pf" class="text-lg font-bold text-white">0.000</span></div>
-          </div>
-          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-300">Arus Total (I-Total)</span>
-            <div class="font-mono"><span id="val_i_total" class="text-lg font-bold text-amber-300">0.00</span> <span class="text-xs text-slate-400">A</span></div>
-          </div>
-          <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-300">Daya Aktif Total (Ptot)</span>
-            <div class="font-mono"><span id="val_power" class="text-lg font-bold text-emerald-400">0.000</span> <span class="text-xs text-slate-400">kW</span></div>
-          </div>
-          <div class="sm:col-span-2 bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between gap-4">
-            <div>
-              <span class="text-xs font-medium text-slate-300 block">Energi Aktif (E-Del)</span>
-              <span id="modbusStatusSub" class="text-[11px] text-slate-500">Modbus: Menunggu</span>
-            </div>
-            <div class="text-right font-mono flex items-baseline gap-3">
-              <div><span id="val_kwh" class="text-lg font-bold text-cyan-300">0.000</span> <span class="text-xs text-slate-400">kWh</span></div>
-              <div><span id="val_mwh" class="text-sm font-semibold text-indigo-300">0.000000</span> <span class="text-[11px] text-slate-500">MWh</span></div>
-            </div>
-          </div>
-        </div>
+    <!-- 1. RINGKASAN UTAMA -->
+    <div class="flex flex-col">
+      <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+        <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-400">
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          Ringkasan Telemetri (<span id="dashMacLabel" class="font-mono">—</span>)
+        </span>
+        <span id="activeTopicBadge" class="text-[11px] font-mono text-sky-300 bg-slate-900/90 px-2.5 py-0.5 rounded-md border border-slate-700/80">Topic: —</span>
       </div>
 
-      <!-- 2. DETAIL PER FASA (R, S, T) -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="tech-card rounded-2xl p-4">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">Tegangan Phasa-Netral (L-N)</h3>
-          <div class="grid grid-cols-3 gap-2 font-mono text-center">
-            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">R-N</span><span id="val_v_rn" class="text-sm font-bold text-white">0.0</span> V</div>
-            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">S-N</span><span id="val_v_sn" class="text-sm font-bold text-white">0.0</span> V</div>
-            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">T-N</span><span id="val_v_tn" class="text-sm font-bold text-white">0.0</span> V</div>
-          </div>
+      <div class="tech-card rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">Tegangan LN-Avg</span>
+          <div class="font-mono"><span id="val_ln_avg" class="text-lg font-bold text-white">0.00</span> <span class="text-xs text-slate-400">V</span></div>
         </div>
-
-        <div class="tech-card rounded-2xl p-4">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-3">Tegangan Phasa-Phasa (L-L)</h3>
-          <div class="grid grid-cols-3 gap-2 font-mono text-center">
-            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">R-S</span><span id="val_v_rs" class="text-sm font-bold text-white">0.0</span> V</div>
-            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">S-T</span><span id="val_v_st" class="text-sm font-bold text-white">0.0</span> V</div>
-            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">T-R</span><span id="val_v_tr" class="text-sm font-bold text-white">0.0</span> V</div>
-          </div>
+        <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">Tegangan LL-Avg</span>
+          <div class="font-mono"><span id="val_ll_avg" class="text-lg font-bold text-white">0.00</span> <span class="text-xs text-slate-400">V</span></div>
         </div>
-
-        <div class="tech-card tech-card-amber rounded-2xl p-4">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-3">Arus Per Phasa (R, S, T)</h3>
-          <div class="grid grid-cols-3 gap-2 font-mono text-center">
-            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">I-R</span><span id="val_i_r" class="text-sm font-bold text-amber-300">0.00</span> A</div>
-            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">I-S</span><span id="val_i_s" class="text-sm font-bold text-amber-300">0.00</span> A</div>
-            <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">I-T</span><span id="val_i_t" class="text-sm font-bold text-amber-300">0.00</span> A</div>
-          </div>
+        <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">Frekuensi</span>
+          <div class="font-mono"><span id="val_freq" class="text-lg font-bold text-white">0.00</span> <span class="text-xs text-slate-400">Hz</span></div>
         </div>
-      </div>
-
-      <!-- 3. GRAFIK GABUNGAN REALTIME -->
-      <div class="tech-card tech-card-emerald rounded-2xl p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Grafik Realtime — Tegangan, Arus, Daya &amp; Frekuensi</span>
-          <div class="flex items-center gap-2">
-            <button id="resetChartBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">Reset Grafik</button>
-            <span id="chartPointCount" class="text-[11px] font-mono bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">0 / 100 data</span>
-          </div>
+        <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">Power Factor (PF)</span>
+          <div class="font-mono"><span id="val_pf" class="text-lg font-bold text-white">0.000</span></div>
         </div>
-        <div class="relative w-full h-72"><canvas id="realtimeChart"></canvas></div>
-      </div>
-
-      <!-- 4. DATALOGGER -->
-      <div class="tech-card rounded-2xl overflow-hidden">
-        <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-slate-900/40">
+        <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">Arus Total (I-Total)</span>
+          <div class="font-mono"><span id="val_i_total" class="text-lg font-bold text-amber-300">0.00</span> <span class="text-xs text-slate-400">A</span></div>
+        </div>
+        <div class="bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">Daya Aktif Total (Ptot)</span>
+          <div class="font-mono"><span id="val_power" class="text-lg font-bold text-emerald-400">0.000</span> <span class="text-xs text-slate-400">kW</span></div>
+        </div>
+        <div class="sm:col-span-2 bg-[#04070d]/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between gap-4">
           <div>
-            <h3 class="text-base font-bold text-white">Datalogger Permanen (IndexedDB Browser)</h3>
-            <p class="text-xs text-slate-400">Total tersimpan: <span id="totalRecordsBadge" class="font-mono font-bold text-sky-400">0</span> data</p>
+            <span class="text-xs font-medium text-slate-300 block">Energi Aktif (E-Del)</span>
+            <span id="modbusStatusSub" class="text-[11px] text-slate-500">Modbus: Menunggu</span>
           </div>
-          <div class="flex items-center gap-2.5">
-            <button id="exportCsvBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-200 bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 cursor-pointer flex items-center gap-2">
-              <i data-lucide="download" class="w-4 h-4"></i> Ekspor CSV
-            </button>
-            <button id="openDeleteModalBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold text-rose-200 bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 cursor-pointer flex items-center gap-2">
-              <i data-lucide="trash-2" class="w-4 h-4"></i> Hapus DB
-            </button>
+          <div class="text-right font-mono flex items-baseline gap-3">
+            <div><span id="val_kwh" class="text-lg font-bold text-cyan-300">0.000</span> <span class="text-xs text-slate-400">kWh</span></div>
+            <div><span id="val_mwh" class="text-sm font-semibold text-indigo-300">0.000000</span> <span class="text-[11px] text-slate-500">MWh</span></div>
           </div>
         </div>
+      </div>
+    </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-[#04070d]/80 border-b border-slate-800 text-[11px] font-bold uppercase text-slate-400">
-                <th class="py-3 px-4">No</th>
-                <th class="py-3 px-4">Waktu</th>
-                <th class="py-3 px-4 text-right">LN-Avg (V)</th>
-                <th class="py-3 px-4 text-right">LL-Avg (V)</th>
-                <th class="py-3 px-4 text-right">I-Total (A)</th>
-                <th class="py-3 px-4 text-right">Daya (kW)</th>
-                <th class="py-3 px-4 text-right">Hz</th>
-                <th class="py-3 px-4 text-right">kWh</th>
-                <th class="py-3 px-4 text-right">MWh</th>
-              </tr>
-            </thead>
-            <tbody id="dataloggerBody" class="divide-y divide-slate-800/60 text-xs font-mono">
-              <tr><td colspan="9" class="py-8 text-center font-sans text-slate-500">Menunggu data masuk...</td></tr>
-            </tbody>
-          </table>
+    <!-- 2. DETAIL PER FASA (R, S, T) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="tech-card rounded-2xl p-4">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">Tegangan Phasa-Netral (L-N)</h3>
+        <div class="grid grid-cols-3 gap-2 font-mono text-center">
+          <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">R-N</span><span id="val_v_rn" class="text-sm font-bold text-white">0.0</span> V</div>
+          <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">S-N</span><span id="val_v_sn" class="text-sm font-bold text-white">0.0</span> V</div>
+          <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">T-N</span><span id="val_v_tn" class="text-sm font-bold text-white">0.0</span> V</div>
         </div>
       </div>
 
-    </section>
+      <div class="tech-card rounded-2xl p-4">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-3">Tegangan Phasa-Phasa (L-L)</h3>
+        <div class="grid grid-cols-3 gap-2 font-mono text-center">
+          <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">R-S</span><span id="val_v_rs" class="text-sm font-bold text-white">0.0</span> V</div>
+          <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">S-T</span><span id="val_v_st" class="text-sm font-bold text-white">0.0</span> V</div>
+          <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">T-R</span><span id="val_v_tr" class="text-sm font-bold text-white">0.0</span> V</div>
+        </div>
+      </div>
+
+      <div class="tech-card tech-card-amber rounded-2xl p-4">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-3">Arus Per Phasa (R, S, T)</h3>
+        <div class="grid grid-cols-3 gap-2 font-mono text-center">
+          <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">I-R</span><span id="val_i_r" class="text-sm font-bold text-amber-300">0.00</span> A</div>
+          <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">I-S</span><span id="val_i_s" class="text-sm font-bold text-amber-300">0.00</span> A</div>
+          <div class="bg-[#04070d]/60 rounded-xl p-2.5 border border-slate-800"><span class="block text-[10px] text-slate-400">I-T</span><span id="val_i_t" class="text-sm font-bold text-amber-300">0.00</span> A</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. GRAFIK GABUNGAN REALTIME -->
+    <div class="tech-card tech-card-emerald rounded-2xl p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Grafik Realtime — Tegangan, Arus, Daya &amp; Frekuensi</span>
+        <div class="flex items-center gap-2">
+          <button id="resetChartBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">Reset Grafik</button>
+          <span id="chartPointCount" class="text-[11px] font-mono bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">0 / 100 data</span>
+        </div>
+      </div>
+      <div class="relative w-full h-72"><canvas id="realtimeChart"></canvas></div>
+    </div>
+
+    <!-- 4. DATALOGGER -->
+    <div class="tech-card rounded-2xl overflow-hidden">
+      <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-slate-900/40">
+        <div>
+          <h3 class="text-base font-bold text-white">Datalogger Permanen (IndexedDB Browser)</h3>
+          <p class="text-xs text-slate-400">Total tersimpan: <span id="totalRecordsBadge" class="font-mono font-bold text-sky-400">0</span> data</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button id="exportCsvBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-200 bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 cursor-pointer flex items-center gap-2">
+            <i data-lucide="download" class="w-4 h-4"></i> Ekspor CSV
+          </button>
+          <button id="openDeleteModalBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold text-rose-200 bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 cursor-pointer flex items-center gap-2">
+            <i data-lucide="trash-2" class="w-4 h-4"></i> Hapus DB
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-[#04070d]/80 border-b border-slate-800 text-[11px] font-bold uppercase text-slate-400">
+              <th class="py-3 px-4">No</th>
+              <th class="py-3 px-4">Waktu</th>
+              <th class="py-3 px-4 text-right">LN-Avg (V)</th>
+              <th class="py-3 px-4 text-right">LL-Avg (V)</th>
+              <th class="py-3 px-4 text-right">I-Total (A)</th>
+              <th class="py-3 px-4 text-right">Daya (kW)</th>
+              <th class="py-3 px-4 text-right">Hz</th>
+              <th class="py-3 px-4 text-right">kWh</th>
+              <th class="py-3 px-4 text-right">MWh</th>
+            </tr>
+          </thead>
+          <tbody id="dataloggerBody" class="divide-y divide-slate-800/60 text-xs font-mono">
+            <tr><td colspan="9" class="py-8 text-center font-sans text-slate-500">Menunggu data masuk...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
   </main>
 
   <script>
     lucide.createIcons();
 
     /* =====================================================================
-       KONFIGURASI PENJUAL (TANPA USERNAME & PASSWORD)
+       KONFIGURASI PENJUAL (MODE LANGSUNG MASUK TANPA FORM LOGIN)
        ===================================================================== */
     const baseCfg = {
       brokerUrl: "q21124fb.ala.asia-southeast1.emqxsl.com",
       brokerPort: 8084, // Port WSS EMQX
-      topicPrefix: "alismart"
+      topicPrefix: "alismart",
+      viewerUser: "view_ali",   // Ganti ke akun read-only khusus viewer jika tersedia
+      viewerPass: "smart"   // Ganti ke password akun read-only viewer
     };
 
     const MAX_CHART_POINTS = 100;
     const DB_NAME = "AliSmartEnergyDB";
     const STORE_NAME = "telemetryLogs";
+    const POPUP_COOLDOWN_MS = 60000; // Cegah pop-up berulang setiap 6 detik saat reconnect
 
     let mqttClient = null;
     let db = null;
     let realtimeChart = null;
-    let activeConfig = null;
-    let isManualDisconnect = false;
+    let activeMac = "";
+    let reconnectTimer = null;
+    let isManualReconnect = false;
+    let lastUnitStatus = "";
+    let lastPopupAt = 0;
 
     function normalizeMac(raw) {
       return raw ? String(raw).replace(/[^0-9a-fA-F]/g, "").toUpperCase() : "";
-    }
-    function formatMacColon(hex) {
-      return (hex && hex.length === 12) ? hex.match(/.{1,2}/g).join(":") : (hex || "—");
-    }
-    function getUrlParam(name) {
-      return new URLSearchParams(window.location.search).get(name) || "";
-    }
-    function formatDateTime(d) {
-      const pad = n => String(n).padStart(2, '0');
-      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-    }
-    function safeNum(v, fallback = 0) {
-      const n = Number(v);
-      return Number.isFinite(n) ? n : fallback;
-    }
-    function setConnectLoading(isLoading) {
-      const btn = document.getElementById("connectBtn");
-      const spinner = document.getElementById("connectSpinner");
-      const txt = document.getElementById("connectBtnText");
-      if (btn) btn.disabled = isLoading;
-      if (spinner) spinner.classList.toggle("hidden", !isLoading);
-      if (txt) txt.textContent = isLoading ? "Menghubungkan..." : "Hubungkan ke Broker";
     }
     function formatMacColon(hex) {
       return (hex && hex.length === 12) ? hex.match(/.{1,2}/g).join(":") : (hex || "—");
@@ -468,10 +391,16 @@
       setTimeout(() => { el.remove(); }, 3800);
     }
 
-    function showAlertPopup(title, reason) {
+    function showAlertPopup(title, reason, force = false) {
+      const now = Date.now();
+      const modal = document.getElementById("alertPopupModal");
+      const isAlreadyOpen = !modal.classList.contains("hidden");
+      if (!force && (isAlreadyOpen || (now - lastPopupAt < POPUP_COOLDOWN_MS))) {
+        return;
+      }
+      lastPopupAt = now;
       document.getElementById("alertPopupTitle").textContent = title;
       document.getElementById("alertPopupReason").textContent = reason;
-      const modal = document.getElementById("alertPopupModal");
       modal.classList.remove("hidden");
       modal.classList.add("flex");
       if (window.lucide) lucide.createIcons();
@@ -484,6 +413,28 @@
       el.classList.remove("value-flash");
       void el.offsetWidth;
       el.classList.add("value-flash");
+    }
+
+    function setStatusBadge(state, label) {
+      const dot = document.getElementById("statusDot");
+      const ping = document.getElementById("statusPing");
+      const txt = document.getElementById("statusText");
+      if (state === "online") {
+        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400";
+        ping.classList.remove("hidden");
+        txt.className = "text-xs font-bold text-emerald-400 uppercase tracking-wider";
+        txt.textContent = label || "Terhubung";
+      } else if (state === "connecting") {
+        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400";
+        ping.classList.add("hidden");
+        txt.className = "text-xs font-bold text-amber-300 uppercase tracking-wider";
+        txt.textContent = label || "Menghubungkan";
+      } else {
+        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500";
+        ping.classList.add("hidden");
+        txt.className = "text-xs font-bold text-rose-400 uppercase tracking-wider";
+        txt.textContent = label || "Terputus";
+      }
     }
 
     // Live Clock
@@ -518,8 +469,7 @@
     function refreshTableAndCount() {
       if (!db) return;
       const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.getAll();
+      const req = tx.objectStore(STORE_NAME).getAll();
       req.onsuccess = () => {
         const rows = req.result || [];
         document.getElementById("totalRecordsBadge").textContent = rows.length;
@@ -548,12 +498,8 @@
     // Chart.js
     function initChart() {
       const canvas = document.getElementById("realtimeChart");
-      if (!canvas) return;
+      if (!canvas || realtimeChart) return;
       const ctx = canvas.getContext("2d");
-      if (realtimeChart) {
-        realtimeChart.resize();
-        return;
-      }
       realtimeChart = new Chart(ctx, {
         type: "line",
         data: {
@@ -592,85 +538,70 @@
         d.labels.shift();
         d.datasets.forEach(ds => ds.data.shift());
       }
-      realtimeChart.resize();
       realtimeChart.update("none");
       document.getElementById("chartPointCount").textContent = `${d.labels.length} / ${MAX_CHART_POINTS} data`;
     }
 
-    // Status UI
-    function setConnectionUI(connected, labelText) {
-      const dot = document.getElementById("statusDot");
-      const ping = document.getElementById("statusPing");
-      const txt = document.getElementById("statusText");
-      const discBtn = document.getElementById("disconnectBtn");
-      const loginSec = document.getElementById("loginSection");
-      const dashSec = document.getElementById("dashboardSection");
-
-      if (connected) {
-        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400";
-        ping.classList.remove("hidden");
-        txt.className = "text-xs font-bold text-emerald-400 uppercase tracking-wider";
-        txt.textContent = labelText || "Terhubung";
-        discBtn.classList.remove("hidden");
-        discBtn.classList.add("flex");
-        loginSec.classList.add("hidden");
-        dashSec.classList.remove("hidden");
-        setTimeout(() => {
-          dashSec.classList.remove("opacity-0", "translate-y-4");
-          if (realtimeChart) realtimeChart.resize();
-        }, 50);
-      } else {
-        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500";
-        ping.classList.add("hidden");
-        txt.className = "text-xs font-bold text-rose-400 uppercase tracking-wider";
-        txt.textContent = labelText || "Terputus";
-        discBtn.classList.add("hidden");
-        discBtn.classList.remove("flex");
-        dashSec.classList.add("opacity-0", "translate-y-4");
-        setTimeout(() => {
-          dashSec.classList.add("hidden");
-          loginSec.classList.remove("hidden");
-        }, 250);
-      }
+    function scheduleAutoReconnect() {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => {
+        if (activeMac && activeMac.length === 12) {
+          connectDirect(activeMac, true); // reconnect diam-diam
+        }
+      }, 6000);
     }
 
-    // MQTT Connect (Read-Only view_<MAC_HEX>)
-    function connectMQTT(cfg) {
+    function connectDirect(macHex, silent = false) {
+      activeMac = normalizeMac(macHex);
+      if (!activeMac || activeMac.length !== 12) {
+        document.getElementById("missingMacBanner").classList.remove("hidden");
+        setStatusBadge("offline", "MAC Kosong");
+        return;
+      }
+
+      document.getElementById("missingMacBanner").classList.add("hidden");
+      document.getElementById("headerMacBadge").textContent = formatMacColon(activeMac);
+      document.getElementById("dashMacLabel").textContent = activeMac;
+
+      const urlBroker = getUrlParam("broker").trim();
+      const urlPort   = parseInt(getUrlParam("port"), 10);
+      const urlPrefix = getUrlParam("prefix").trim();
+
+      const brokerHost = urlBroker || baseCfg.brokerUrl;
+      const brokerPort = (!isNaN(urlPort) && urlPort > 0) ? urlPort : baseCfg.brokerPort;
+      const prefix     = urlPrefix || baseCfg.topicPrefix;
+
+      const telemetryTopic = `${prefix}/${activeMac}/telemetry`;
+      const statusTopic    = `${prefix}/${activeMac}/status`;
+      document.getElementById("activeTopicBadge").textContent = `Topic: ${telemetryTopic}`;
+
+      setStatusBadge("connecting", "Menghubungkan");
+
       try {
         if (mqttClient && mqttClient.isConnected()) {
-          isManualDisconnect = true;
+          isManualReconnect = true;
           mqttClient.disconnect();
         }
       } catch (_) {}
 
-      isManualDisconnect = false;
-      activeConfig = cfg;
-      const clientId = "web_alismart_" + Math.random().toString(16).substring(2, 10);
-      const telemetryTopic = `${cfg.topicPrefix}/${cfg.mac}/telemetry`;
-      const statusTopic = `${cfg.topicPrefix}/${cfg.mac}/status`;
-
-      setConnectLoading(true);
-
-      try {
-        mqttClient = new Paho.Client(cfg.brokerUrl, Number(cfg.brokerPort), "/mqtt", clientId);
-      } catch (e) {
-        setConnectLoading(false);
-        showToast("Format Broker URL / Port tidak valid.", "error");
-        return;
-      }
+      const clientId = "web_view_" + activeMac.slice(-6) + "_" + Math.random().toString(16).substring(2, 8);
+      mqttClient = new Paho.Client(brokerHost, Number(brokerPort), "/mqtt", clientId);
 
       mqttClient.onConnectionLost = (resp) => {
-        setConnectLoading(false);
-        setConnectionUI(false, "Terputus");
-        if (isManualDisconnect) {
-          isManualDisconnect = false;
+        setStatusBadge("offline", "Terputus");
+        if (isManualReconnect) {
+          isManualReconnect = false;
+          scheduleAutoReconnect();
           return;
         }
         const reason = (resp && resp.errorMessage)
-          ? `Alasan: ${resp.errorMessage}`
-          : "Sinyal internet terputus atau kuota server/broker MQTT telah habis.";
-        showToast("Koneksi MQTT terputus.", "error");
-        showAlertPopup("Koneksi Server Terputus", reason);
+          ? `Alasan: ${resp.errorMessage} (cek jaringan atau kuota broker)`
+          : "Koneksi MQTT terputus. Sinyal/internet terputus atau kuota broker habis.";
+        if (!silent) {
+          showToast("Koneksi MQTT terputus, mencoba sambung ulang...", "error");
+          showAlertPopup("Koneksi Server Terputus", reason);
+        }
+        scheduleAutoReconnect();
       };
 
       mqttClient.onMessageArrived = (message) => {
@@ -685,18 +616,13 @@
             ? "text-xs font-mono font-semibold text-emerald-400"
             : "text-xs font-mono font-semibold text-amber-400";
 
-          if (cleanStatus === "offline") {
-            isManualDisconnect = true;
-            try {
-              if (mqttClient && mqttClient.isConnected()) mqttClient.disconnect();
-            } catch (_) {}
-            setConnectionUI(false, "Unit Offline");
-            showToast("Sinyal ESP32 terputus (offline). Kembali ke menu koneksi.", "error");
+          if (cleanStatus === "offline" && lastUnitStatus !== "offline") {
             showAlertPopup(
-              "Sinyal ESP32 Terputus",
-              "Unit ESP32 sedang offline, tidak ada internet, atau kuota broker habis."
+              "Status Unit Offline",
+              "ESP32 berubah menjadi offline (sinyal/internet terputus, listrik mati, atau kuota broker habis)."
             );
           }
+          lastUnitStatus = cleanStatus;
           return;
         }
 
@@ -756,35 +682,44 @@
         }
       };
 
-      mqttClient.connect({
+      const connectOpts = {
         useSSL: true,
-        userName: cfg.username,
-        password: cfg.password,
         timeout: 10,
         onSuccess: () => {
-          setConnectLoading(false);
-
-          document.getElementById("headerMacBadge").textContent = formatMacColon(cfg.mac);
-          document.getElementById("dashMacLabel").textContent = cfg.mac;
-          document.getElementById("activeTopicBadge").textContent = `Topic: ${telemetryTopic}`;
-
+          if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+          }
+          setStatusBadge("online", "Terhubung");
           mqttClient.subscribe(telemetryTopic);
           mqttClient.subscribe(statusTopic);
-
-          setConnectionUI(true, "Terhubung");
-          setTimeout(() => initChart(), 80);
-          showToast(`Terhubung ke unit ${cfg.mac} (Read-Only)`, "success");
+          if (!silent) showToast(`Terhubung ke unit ${activeMac}`, "success");
         },
         onFailure: (err) => {
-          setConnectLoading(false);
+          setStatusBadge("offline", "Gagal");
           const errMsg = (err && err.errorMessage) ? err.errorMessage : "Periksa broker/akun atau kuota server";
-          showToast(`Gagal terhubung: ${errMsg}`, "error");
-          showAlertPopup(
-            "Gagal Terhubung ke Broker",
-            `Alasan: ${errMsg}. Pastikan username/password benar, internet aktif, dan kuota server tersedia.`
-          );
+          if (!silent) {
+            showToast(`Gagal terhubung: ${errMsg}`, "error");
+            showAlertPopup("Gagal Terhubung ke Broker", `Alasan: ${errMsg}.`);
+          }
+          scheduleAutoReconnect();
         }
-      });
+      };
+
+      if (baseCfg.viewerUser) {
+        connectOpts.userName = baseCfg.viewerUser;
+        connectOpts.password = baseCfg.viewerPass;
+      }
+
+      try {
+        mqttClient.connect(connectOpts);
+      } catch (e) {
+        setStatusBadge("offline", "Error");
+        if (!silent) {
+          showAlertPopup("Gagal Menginisialisasi MQTT", "Periksa konfigurasi broker, koneksi jaringan, atau kuota server.");
+        }
+        scheduleAutoReconnect();
+      }
     }
 
     // Event Listeners
@@ -794,45 +729,22 @@
       modal.classList.remove("flex");
     });
 
-    document.getElementById("togglePassBtn").addEventListener("click", () => {
-      const inp = document.getElementById("mqttPass");
-      inp.type = inp.type === "password" ? "text" : "password";
+    document.getElementById("reconnectBtn").addEventListener("click", () => {
+      isManualReconnect = true;
+      connectDirect(activeMac, false);
     });
 
-    document.getElementById("mqttForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const mac = normalizeMac(document.getElementById("macAddressInput").value);
-      const cfg = {
-        brokerUrl: document.getElementById("brokerUrl").value.trim(),
-        brokerPort: parseInt(document.getElementById("brokerPort").value, 10) || 8084,
-        mac,
-        topicPrefix: document.getElementById("topicPrefixInput").value.trim() || "alismart",
-        username: document.getElementById("mqttUser").value.trim(),
-        password: document.getElementById("mqttPass").value
-      };
-      if (!cfg.brokerUrl || !cfg.mac || cfg.mac.length !== 12 || !cfg.username || !cfg.password) {
-        showToast("Harap lengkapi semua kolom wajib (MAC harus 12 karakter HEX)!", "error");
+    document.getElementById("applyQuickMacBtn").addEventListener("click", () => {
+      const val = normalizeMac(document.getElementById("quickMacInput").value);
+      if (val.length !== 12) {
+        showToast("MAC Address harus 12 karakter HEX.", "error");
         return;
       }
-      connectMQTT(cfg);
-    });
-
-    document.getElementById("disconnectBtn").addEventListener("click", () => {
-      isManualDisconnect = true;
-      try {
-        if (mqttClient && mqttClient.isConnected()) {
-          mqttClient.disconnect();
-        }
-      } catch (_) {}
-      setConnectionUI(false, "Terputus");
-      showToast("Koneksi diputus.", "info");
-    });
-
-    document.getElementById("disconnectBtn").addEventListener("click", () => {
-      if (mqttClient && mqttClient.isConnected()) {
-        mqttClient.disconnect();
-      }
-      setConnectionUI(false, "Terputus");
+      const url = new URL(window.location.href);
+      url.searchParams.set("mac", val);
+      window.history.replaceState({}, "", url.toString());
+      lastUnitStatus = "";
+      connectDirect(val, false);
     });
 
     document.getElementById("resetChartBtn").addEventListener("click", () => {
@@ -859,7 +771,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `AliSmartEnergy_${activeConfig ? activeConfig.mac : "log"}.csv`;
+        a.download = `AliSmartEnergy_${activeMac || "log"}.csv`;
         a.click();
         URL.revokeObjectURL(url);
       };
@@ -885,28 +797,19 @@
       };
     });
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener("DOMContentLoaded", () => {
       initDB();
-      const urlMac    = normalizeMac(getUrlParam('mac'));
-      const urlNama   = getUrlParam('nama');
-      const urlBroker = getUrlParam('broker').trim();
-      const urlPort   = parseInt(getUrlParam('port'), 10);
-      const urlPrefix = getUrlParam('prefix').trim();
+      initChart();
+
+      const urlMac  = normalizeMac(getUrlParam("mac"));
+      const urlNama = getUrlParam("nama");
 
       if (urlNama) {
-        document.getElementById('headerBrandTitle').textContent = `Ali Smart Energy — ${urlNama}`;
+        document.getElementById("headerBrandTitle").textContent = `Ali Smart Energy — ${urlNama}`;
         document.title = `${urlNama} — Ali Smart Energy`;
       }
 
-      document.getElementById('brokerUrl').value = urlBroker || baseCfg.brokerUrl;
-      document.getElementById('brokerPort').value = (!isNaN(urlPort) && urlPort > 0) ? urlPort : baseCfg.brokerPort;
-      document.getElementById('topicPrefixInput').value = urlPrefix || baseCfg.topicPrefix;
-      document.getElementById('macAddressInput').value = urlMac;
-
-      // Isi otomatis username read-only view_<MAC_HEX> tanpa password di URL
-      if (urlMac) {
-        document.getElementById('mqttUser').value = `view_${urlMac}`;
-      }
+      connectDirect(urlMac, false);
     });
   </script>
 </body>
