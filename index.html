@@ -409,7 +409,100 @@
       document.getElementById("alertPopupTitle").textContent = title;
       document.getElementById("alertPopupReason").textContent = reason;
       modal.classList.remove("hidden");
-    // Chart.js (Modern, Hidup & Ringan)
+      modal.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function flashValue(id, text) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove("value-flash");
+      void el.offsetWidth;
+      el.classList.add("value-flash");
+    }
+
+    function setStatusBadge(state, label) {
+      const dot = document.getElementById("statusDot");
+      const ping = document.getElementById("statusPing");
+      const txt = document.getElementById("statusText");
+      if (state === "online") {
+        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400";
+        ping.classList.remove("hidden");
+        txt.className = "text-xs font-bold text-emerald-400 uppercase tracking-wider";
+        txt.textContent = label || "Terhubung";
+      } else if (state === "connecting") {
+        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400";
+        ping.classList.add("hidden");
+        txt.className = "text-xs font-bold text-amber-300 uppercase tracking-wider";
+        txt.textContent = label || "Menghubungkan";
+      } else {
+        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500";
+        ping.classList.add("hidden");
+        txt.className = "text-xs font-bold text-rose-400 uppercase tracking-wider";
+        txt.textContent = label || "Terputus";
+      }
+    }
+
+    // Live Clock
+    function updateClock() {
+      document.getElementById("liveClock").textContent = formatDateTime(new Date());
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // IndexedDB
+    function initDB() {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = e => {
+        const database = e.target.result;
+        if (!database.objectStoreNames.contains(STORE_NAME)) {
+          database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+        }
+      };
+      req.onsuccess = e => {
+        db = e.target.result;
+        refreshTableAndCount();
+      };
+    }
+
+    function saveTelemetryLog(entry) {
+      if (!db) return;
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).add(entry);
+      tx.oncomplete = () => refreshTableAndCount();
+    }
+
+    function refreshTableAndCount() {
+      if (!db) return;
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => {
+        const rows = req.result || [];
+        document.getElementById("totalRecordsBadge").textContent = rows.length;
+        const tbody = document.getElementById("dataloggerBody");
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center font-sans text-slate-500">Menunggu data masuk...</td></tr>`;
+          return;
+        }
+        const latest = rows.slice(-25).reverse();
+        tbody.innerHTML = latest.map(r => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="py-2.5 px-4 text-slate-400">${r.id}</td>
+            <td class="py-2.5 px-4 text-slate-300 whitespace-nowrap">${r.timeStr}</td>
+            <td class="py-2.5 px-4 text-right text-white">${safeNum(r.v_ln_avg).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-white">${safeNum(r.v_ll_avg).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-amber-300">${safeNum(r.i_total).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-emerald-400">${safeNum(r.ptot_kw).toFixed(3)}</td>
+            <td class="py-2.5 px-4 text-right text-slate-200">${safeNum(r.freq_hz).toFixed(2)}</td>
+            <td class="py-2.5 px-4 text-right text-cyan-300">${safeNum(r.kwh).toFixed(3)}</td>
+            <td class="py-2.5 px-4 text-right text-indigo-300">${safeNum(r.mwh).toFixed(6)}</td>
+          </tr>
+        `).join("");
+      };
+    }
+
+    // Chart.js (Modern, Profesional & Ringan)
     function initChart() {
       const canvas = document.getElementById("realtimeChart");
       if (!canvas || realtimeChart) return;
@@ -417,7 +510,7 @@
 
       const makeGrad = (r, g, b) => {
         const grad = ctx.createLinearGradient(0, 0, 0, 280);
-        grad.addColorStop(0, `rgba(${r},${g},${b},0.28)`);
+        grad.addColorStop(0, `rgba(${r},${g},${b},0.26)`);
         grad.addColorStop(1, `rgba(${r},${g},${b},0.00)`);
         return grad;
       };
@@ -433,7 +526,7 @@
               borderColor: "#38bdf8",
               backgroundColor: makeGrad(56, 189, 248),
               fill: true,
-              tension: 0.38,
+              tension: 0.36,
               borderWidth: 2.2,
               pointRadius: 0,
               pointHoverRadius: 5,
@@ -447,7 +540,7 @@
               borderColor: "#fbbf24",
               backgroundColor: makeGrad(251, 191, 36),
               fill: true,
-              tension: 0.38,
+              tension: 0.36,
               borderWidth: 2.2,
               pointRadius: 0,
               pointHoverRadius: 5,
@@ -461,7 +554,7 @@
               borderColor: "#34d399",
               backgroundColor: makeGrad(52, 211, 153),
               fill: true,
-              tension: 0.38,
+              tension: 0.36,
               borderWidth: 2.2,
               pointRadius: 0,
               pointHoverRadius: 5,
@@ -475,7 +568,7 @@
               borderColor: "#a78bfa",
               backgroundColor: makeGrad(167, 139, 250),
               fill: true,
-              tension: 0.38,
+              tension: 0.36,
               borderWidth: 2.2,
               pointRadius: 0,
               pointHoverRadius: 5,
@@ -488,7 +581,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          animation: { duration: 450, easing: "easeOutQuart" },
+          animation: { duration: 400, easing: "easeOutQuart" },
           interaction: { mode: "index", intersect: false },
           plugins: {
             legend: {
@@ -544,7 +637,6 @@
         d.labels.shift();
         d.datasets.forEach(ds => ds.data.shift());
       }
-      // Transisi halus namun tetap ringan saat data masuk tiap 10 detik
       realtimeChart.update();
       document.getElementById("chartPointCount").textContent = `${d.labels.length} / ${MAX_CHART_POINTS} data`;
     }
