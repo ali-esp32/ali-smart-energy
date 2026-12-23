@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
@@ -281,7 +282,13 @@
     <!-- 3. GRAFIK GABUNGAN REALTIME -->
     <div class="tech-card tech-card-emerald rounded-2xl p-5">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Grafik Realtime — Tegangan, Arus, Daya &amp; Frekuensi</span>
+        <div class="flex items-center gap-2">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+          </span>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Grafik Realtime — Tegangan, Arus, Daya &amp; Frekuensi</span>
+        </div>
         <div class="flex items-center gap-2">
           <button id="resetChartBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">Reset Grafik</button>
           <span id="chartPointCount" class="text-[11px] font-mono bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg">0 / 100 data</span>
@@ -341,8 +348,8 @@
       brokerUrl: "q21124fb.ala.asia-southeast1.emqxsl.com",
       brokerPort: 8084, // Port WSS EMQX
       topicPrefix: "alismart",
-      viewerUser: "view_ali",   // Ganti ke akun read-only khusus viewer jika tersedia
-      viewerPass: "alismart"   // Ganti ke password akun read-only viewer
+      viewerUser: "ali_user",   // Ganti ke akun read-only khusus viewer jika tersedia
+      viewerPass: "smart1234"   // Ganti ke password akun read-only viewer
     };
 
     const MAX_CHART_POINTS = 100;
@@ -402,123 +409,122 @@
       document.getElementById("alertPopupTitle").textContent = title;
       document.getElementById("alertPopupReason").textContent = reason;
       modal.classList.remove("hidden");
-      modal.classList.add("flex");
-      if (window.lucide) lucide.createIcons();
-    }
-
-    function flashValue(id, text) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.textContent = text;
-      el.classList.remove("value-flash");
-      void el.offsetWidth;
-      el.classList.add("value-flash");
-    }
-
-    function setStatusBadge(state, label) {
-      const dot = document.getElementById("statusDot");
-      const ping = document.getElementById("statusPing");
-      const txt = document.getElementById("statusText");
-      if (state === "online") {
-        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400";
-        ping.classList.remove("hidden");
-        txt.className = "text-xs font-bold text-emerald-400 uppercase tracking-wider";
-        txt.textContent = label || "Terhubung";
-      } else if (state === "connecting") {
-        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400";
-        ping.classList.add("hidden");
-        txt.className = "text-xs font-bold text-amber-300 uppercase tracking-wider";
-        txt.textContent = label || "Menghubungkan";
-      } else {
-        dot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500";
-        ping.classList.add("hidden");
-        txt.className = "text-xs font-bold text-rose-400 uppercase tracking-wider";
-        txt.textContent = label || "Terputus";
-      }
-    }
-
-    // Live Clock
-    function updateClock() {
-      document.getElementById("liveClock").textContent = formatDateTime(new Date());
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    // IndexedDB
-    function initDB() {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = e => {
-        const database = e.target.result;
-        if (!database.objectStoreNames.contains(STORE_NAME)) {
-          database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
-        }
-      };
-      req.onsuccess = e => {
-        db = e.target.result;
-        refreshTableAndCount();
-      };
-    }
-
-    function saveTelemetryLog(entry) {
-      if (!db) return;
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).add(entry);
-      tx.oncomplete = () => refreshTableAndCount();
-    }
-
-    function refreshTableAndCount() {
-      if (!db) return;
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).getAll();
-      req.onsuccess = () => {
-        const rows = req.result || [];
-        document.getElementById("totalRecordsBadge").textContent = rows.length;
-        const tbody = document.getElementById("dataloggerBody");
-        if (rows.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center font-sans text-slate-500">Menunggu data masuk...</td></tr>`;
-          return;
-        }
-        const latest = rows.slice(-25).reverse();
-        tbody.innerHTML = latest.map(r => `
-          <tr class="hover:bg-slate-800/40">
-            <td class="py-2.5 px-4 text-slate-400">${r.id}</td>
-            <td class="py-2.5 px-4 text-slate-300 whitespace-nowrap">${r.timeStr}</td>
-            <td class="py-2.5 px-4 text-right text-white">${safeNum(r.v_ln_avg).toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right text-white">${safeNum(r.v_ll_avg).toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right text-amber-300">${safeNum(r.i_total).toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right text-emerald-400">${safeNum(r.ptot_kw).toFixed(3)}</td>
-            <td class="py-2.5 px-4 text-right text-slate-200">${safeNum(r.freq_hz).toFixed(2)}</td>
-            <td class="py-2.5 px-4 text-right text-cyan-300">${safeNum(r.kwh).toFixed(3)}</td>
-            <td class="py-2.5 px-4 text-right text-indigo-300">${safeNum(r.mwh).toFixed(6)}</td>
-          </tr>
-        `).join("");
-      };
-    }
-
-    // Chart.js
+    // Chart.js (Modern, Hidup & Ringan)
     function initChart() {
       const canvas = document.getElementById("realtimeChart");
       if (!canvas || realtimeChart) return;
       const ctx = canvas.getContext("2d");
+
+      const makeGrad = (r, g, b) => {
+        const grad = ctx.createLinearGradient(0, 0, 0, 280);
+        grad.addColorStop(0, `rgba(${r},${g},${b},0.28)`);
+        grad.addColorStop(1, `rgba(${r},${g},${b},0.00)`);
+        return grad;
+      };
+
       realtimeChart = new Chart(ctx, {
         type: "line",
         data: {
           labels: [],
           datasets: [
-            { label: "LN-Avg (V)", data: [], borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.1)", tension: 0.3, borderWidth: 2, pointRadius: 0 },
-            { label: "I-Total (A)", data: [], borderColor: "#fbbf24", backgroundColor: "rgba(251,191,36,0.1)", tension: 0.3, borderWidth: 2, pointRadius: 0 },
-            { label: "Daya (kW)", data: [], borderColor: "#34d399", backgroundColor: "rgba(52,211,153,0.1)", tension: 0.3, borderWidth: 2, pointRadius: 0 },
-            { label: "Frekuensi (Hz)", data: [], borderColor: "#a78bfa", backgroundColor: "rgba(167,139,250,0.1)", tension: 0.3, borderWidth: 2, pointRadius: 0 }
+            {
+              label: "LN-Avg (V)",
+              data: [],
+              borderColor: "#38bdf8",
+              backgroundColor: makeGrad(56, 189, 248),
+              fill: true,
+              tension: 0.38,
+              borderWidth: 2.2,
+              pointRadius: 0,
+              pointHoverRadius: 5,
+              pointHoverBackgroundColor: "#38bdf8",
+              pointHoverBorderColor: "#04070d",
+              pointHoverBorderWidth: 2
+            },
+            {
+              label: "I-Total (A)",
+              data: [],
+              borderColor: "#fbbf24",
+              backgroundColor: makeGrad(251, 191, 36),
+              fill: true,
+              tension: 0.38,
+              borderWidth: 2.2,
+              pointRadius: 0,
+              pointHoverRadius: 5,
+              pointHoverBackgroundColor: "#fbbf24",
+              pointHoverBorderColor: "#04070d",
+              pointHoverBorderWidth: 2
+            },
+            {
+              label: "Daya (kW)",
+              data: [],
+              borderColor: "#34d399",
+              backgroundColor: makeGrad(52, 211, 153),
+              fill: true,
+              tension: 0.38,
+              borderWidth: 2.2,
+              pointRadius: 0,
+              pointHoverRadius: 5,
+              pointHoverBackgroundColor: "#34d399",
+              pointHoverBorderColor: "#04070d",
+              pointHoverBorderWidth: 2
+            },
+            {
+              label: "Frekuensi (Hz)",
+              data: [],
+              borderColor: "#a78bfa",
+              backgroundColor: makeGrad(167, 139, 250),
+              fill: true,
+              tension: 0.38,
+              borderWidth: 2.2,
+              pointRadius: 0,
+              pointHoverRadius: 5,
+              pointHoverBackgroundColor: "#a78bfa",
+              pointHoverBorderColor: "#04070d",
+              pointHoverBorderWidth: 2
+            }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: { duration: 450, easing: "easeOutQuart" },
           interaction: { mode: "index", intersect: false },
-          plugins: { legend: { labels: { color: "#cbd5e1", font: { family: "Inter", size: 11 } } } },
+          plugins: {
+            legend: {
+              position: "top",
+              align: "end",
+              labels: {
+                color: "#cbd5e1",
+                usePointStyle: true,
+                pointStyle: "circle",
+                boxWidth: 8,
+                padding: 14,
+                font: { family: "Inter", size: 11, weight: "600" }
+              }
+            },
+            tooltip: {
+              backgroundColor: "rgba(9, 14, 26, 0.94)",
+              borderColor: "rgba(56, 189, 248, 0.35)",
+              borderWidth: 1,
+              titleColor: "#f8fafc",
+              bodyColor: "#cbd5e1",
+              titleFont: { family: "JetBrains Mono", size: 11, weight: "700" },
+              bodyFont: { family: "JetBrains Mono", size: 11 },
+              padding: 10,
+              cornerRadius: 10,
+              usePointStyle: true
+            }
+          },
           scales: {
-            x: { ticks: { color: "#64748b", maxTicksLimit: 10 }, grid: { color: "rgba(51,65,85,0.25)" } },
-            y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(51,65,85,0.25)" } }
+            x: {
+              ticks: { color: "#64748b", maxTicksLimit: 8, font: { family: "JetBrains Mono", size: 10 } },
+              grid: { display: false }
+            },
+            y: {
+              ticks: { color: "#94a3b8", font: { family: "JetBrains Mono", size: 10 } },
+              grid: { color: "rgba(51, 65, 85, 0.25)", drawBorder: false }
+            }
           }
         }
       });
@@ -538,7 +544,8 @@
         d.labels.shift();
         d.datasets.forEach(ds => ds.data.shift());
       }
-      realtimeChart.update("none");
+      // Transisi halus namun tetap ringan saat data masuk tiap 10 detik
+      realtimeChart.update();
       document.getElementById("chartPointCount").textContent = `${d.labels.length} / ${MAX_CHART_POINTS} data`;
     }
 
